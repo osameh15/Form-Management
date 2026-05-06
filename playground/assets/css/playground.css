@@ -87,3 +87,36 @@ html, body, #__nuxt {
 .link-list a:hover {
   background: var(--form-card-bg-hover);
 }
+
+.link-list a strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+
+.link-list a span {
+  display: block;
+  color: var(--form-text-muted);
+  font-size: 13px;
+}
+
+.page-header {
+  margin-bottom: 16px;
+}
+
+.page-header h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.page-header p {
+  margin: 0;
+  color: var(--form-text-muted);
+  font-size: 14px;
+}
+
+.page-status {
+  margin-top: 12px;
+  color: var(--form-success);
+  font-size: 13px;
+}

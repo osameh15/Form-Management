@@ -1,19 +1,24 @@
 <template>
   <main class="playground-home">
-    <h1>nuxt-form-management</h1>
-    <p class="lede">
-      Playground for the form-builder + form-renderer Nuxt module. Real
-      pages are filled in during section 8 of the implementation plan.
-    </p>
+    <h2>Demos</h2>
     <ul class="link-list">
       <li>
-        <NuxtLink to="/builder">Builder demo (pending)</NuxtLink>
+        <NuxtLink to="/builder">
+          <strong>Builder</strong>
+          <span>Drag-and-drop form designer with live preview.</span>
+        </NuxtLink>
       </li>
       <li>
-        <NuxtLink to="/renderer">Renderer demo (pending)</NuxtLink>
+        <NuxtLink to="/list">
+          <strong>List</strong>
+          <span>All saved forms in localStorage with edit / load / delete.</span>
+        </NuxtLink>
       </li>
       <li>
-        <NuxtLink to="/list">Form list demo (pending)</NuxtLink>
+        <NuxtLink to="/renderer">
+          <strong>Renderer</strong>
+          <span>Pick a saved form and fill it; submissions persist locally.</span>
+        </NuxtLink>
       </li>
     </ul>
   </main>

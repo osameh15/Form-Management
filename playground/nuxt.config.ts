@@ -1,6 +1,10 @@
 export default defineNuxtConfig({
   modules: ['../src/module'],
 
+  imports: {
+    dirs: ['utils'],
+  },
+
   devtools: { enabled: true },
 
   css: ['~/assets/css/playground.css'],
