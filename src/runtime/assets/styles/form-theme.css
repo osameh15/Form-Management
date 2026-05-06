@@ -1,0 +1,110 @@
+/*
+ * Theme variables for nuxt-form-management.
+ *
+ * Default values target the dark theme (matches the original DataGenCloud
+ * Forms look — radial gradient + cyan / green / red accents). Light theme
+ * overrides apply when an ancestor (or the form root itself) carries
+ * `data-form-theme="light"`. The brand accent colors (cyan / mint / red)
+ * stay constant across themes.
+ */
+
+:root,
+[data-form-theme='dark'] {
+  /* Surfaces */
+  --form-bg-gradient: radial-gradient(
+    120% 104.06% at 50.07% -4%,
+    rgba(51, 78, 104, 0.95) 1.9%,
+    rgba(25, 29, 35, 0.95) 100%
+  );
+  --form-canvas-bg: rgba(38, 44, 54, 0.5);
+  --form-card-bg: rgba(255, 255, 255, 0.04);
+  --form-card-bg-hover: rgba(83, 149, 207, 0.15);
+  --form-overlay-bg: rgba(15, 18, 24, 0.78);
+
+  /* Borders & dividers */
+  --form-border: rgba(255, 255, 255, 0.5);
+  --form-border-soft: rgba(255, 255, 255, 0.18);
+  --form-border-strong: #7f9dbb;
+  --form-divider: rgba(255, 255, 255, 0.1);
+
+  /* Text */
+  --form-text: rgba(255, 255, 255, 0.95);
+  --form-text-muted: rgba(255, 255, 255, 0.6);
+  --form-text-faint: rgba(255, 255, 255, 0.4);
+  --form-label: rgba(255, 255, 255, 0.7);
+
+  /* Brand colors (constant across themes) */
+  --form-accent: #00ffff;          /* cyan — primary highlight */
+  --form-accent-soft: rgba(0, 255, 255, 0.25);
+  --form-accent-faint: rgba(0, 255, 255, 0.08);
+  --form-success: #30e0a1;         /* mint — save / load actions */
+  --form-success-hover: #176e50;
+  --form-info: #77b8f1;            /* blue — neutral actions */
+  --form-info-hover: #31618b;
+  --form-danger: #dc143c;          /* crimson — delete */
+  --form-danger-soft: rgba(220, 20, 60, 0.1);
+  --form-warning: #ffd700;
+
+  /* Inputs */
+  --form-input-bg: rgba(255, 255, 255, 0.05);
+  --form-input-bg-focus: rgba(0, 255, 255, 0.1);
+  --form-input-border: rgba(255, 255, 255, 0.18);
+  --form-input-border-hover: rgba(255, 255, 255, 0.32);
+  --form-input-border-focus: var(--form-accent);
+
+  /* Drop zones */
+  --form-dropzone-border: rgba(0, 255, 255, 0.4);
+  --form-dropzone-bg: rgba(0, 255, 255, 0.08);
+  --form-dropzone-border-hover: rgba(0, 255, 255, 0.9);
+  --form-dropzone-bg-hover: rgba(0, 255, 255, 0.18);
+
+  /* Misc */
+  --form-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  --form-shadow-hover: 0 6px 20px rgba(0, 255, 255, 0.4);
+  --form-radius: 8px;
+  --form-radius-lg: 12px;
+  --form-radius-pill: 999px;
+  --form-focus-outline: rgba(0, 255, 255, 0.6);
+}
+
+[data-form-theme='light'] {
+  /* Surfaces */
+  --form-bg-gradient: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(248, 250, 252, 0.98) 100%
+  );
+  --form-canvas-bg: rgba(241, 245, 249, 0.7);
+  --form-card-bg: rgba(15, 23, 42, 0.04);
+  --form-card-bg-hover: rgba(0, 153, 153, 0.08);
+  --form-overlay-bg: rgba(15, 18, 24, 0.55);
+
+  /* Borders & dividers */
+  --form-border: rgba(15, 23, 42, 0.2);
+  --form-border-soft: rgba(15, 23, 42, 0.1);
+  --form-border-strong: rgba(15, 23, 42, 0.32);
+  --form-divider: rgba(15, 23, 42, 0.08);
+
+  /* Text */
+  --form-text: rgb(15, 23, 42);
+  --form-text-muted: rgba(15, 23, 42, 0.7);
+  --form-text-faint: rgba(15, 23, 42, 0.5);
+  --form-label: rgba(15, 23, 42, 0.78);
+
+  /* Inputs */
+  --form-input-bg: rgba(15, 23, 42, 0.04);
+  --form-input-bg-focus: rgba(0, 153, 153, 0.08);
+  --form-input-border: rgba(15, 23, 42, 0.18);
+  --form-input-border-hover: rgba(15, 23, 42, 0.32);
+  --form-input-border-focus: rgb(8, 145, 145);
+
+  /* Drop zones */
+  --form-dropzone-border: rgba(8, 145, 145, 0.45);
+  --form-dropzone-bg: rgba(8, 145, 145, 0.06);
+  --form-dropzone-border-hover: rgba(8, 145, 145, 0.85);
+  --form-dropzone-bg-hover: rgba(8, 145, 145, 0.12);
+
+  --form-shadow: 0 12px 48px rgba(15, 23, 42, 0.18);
+  --form-shadow-hover: 0 6px 20px rgba(8, 145, 145, 0.25);
+  --form-focus-outline: rgba(8, 102, 121, 0.45);
+}

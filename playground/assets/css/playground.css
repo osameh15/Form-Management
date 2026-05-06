@@ -1,0 +1,89 @@
+html, body, #__nuxt {
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', 'Shabnam', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--form-bg-gradient);
+  color: var(--form-text);
+  min-height: 100vh;
+}
+
+.page-shell {
+  min-height: 100vh;
+  padding: 32px 16px;
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.brand-card {
+  border: 1px solid var(--form-border-strong);
+  border-radius: var(--form-radius-lg);
+  padding: 20px 24px;
+  background: var(--form-canvas-bg);
+  margin-bottom: 24px;
+}
+
+.brand-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.brand-row h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--form-text-muted);
+  font-size: 14px;
+}
+
+.theme-toggle {
+  background: transparent;
+  color: var(--form-text);
+  border: 1px solid var(--form-border);
+  border-radius: var(--form-radius);
+  padding: 8px 14px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.theme-toggle:hover {
+  background: var(--form-card-bg-hover);
+}
+
+.playground-home h1 {
+  font-size: 28px;
+  margin: 16px 0 8px;
+}
+
+.playground-home .lede {
+  color: var(--form-text-muted);
+  margin-bottom: 24px;
+}
+
+.link-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.link-list a {
+  display: block;
+  padding: 16px 20px;
+  border: 1px solid var(--form-border-strong);
+  border-radius: var(--form-radius);
+  color: var(--form-accent);
+  text-decoration: none;
+  background: var(--form-canvas-bg);
+}
+
+.link-list a:hover {
+  background: var(--form-card-bg-hover);
+}
