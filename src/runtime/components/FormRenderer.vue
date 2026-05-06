@@ -87,6 +87,7 @@ import {
 } from 'vue'
 import { isSupportedFieldType } from '../schema/defaults'
 import { validateSubmission } from '../schema/validate'
+import { notify } from '../composables/useFormManagement'
 import FormFieldInputInternal from './FormFieldInputInternal.vue'
 import type {
   FormField,
@@ -280,8 +281,8 @@ function onSubmit() {
     if (props.onValidationFailure) {
       props.onValidationFailure(title, message, result.errors)
     }
-    else if (typeof console !== 'undefined') {
-      console.warn(`[nuxt-form-management] ${title}: ${message}`)
+    else {
+      notify('warning', title, message)
     }
     emit('validation-failure', result.errors)
     void focusFirstError(result.errors)
