@@ -1,123 +1,6 @@
-<template>
-  <section class="form-list">
-    <header class="form-list-header">
-      <div class="form-list-header-text">
-        <h3>{{ heading }}</h3>
-        <p
-          v-if="description"
-          class="form-list-description"
-        >
-          {{ description }}
-        </p>
-      </div>
-      <div class="form-list-header-actions">
-        <button
-          type="button"
-          class="form-list-icon-btn"
-          :disabled="isLoading"
-          aria-label="Refresh"
-          @click="reload"
-        >
-          <IconRefresh :size="18" />
-        </button>
-      </div>
-    </header>
-
-    <div
-      v-if="!hasAdapter"
-      class="form-list-empty"
-    >
-      <slot name="no-adapter">
-        <p>
-          No <code>FormStorageAdapter</code> is registered. Call
-          <code>useFormManagement().registerAdapter(adapter)</code> to enable
-          this view.
-        </p>
-      </slot>
-    </div>
-
-    <div
-      v-else-if="isLoading"
-      class="form-list-loading"
-    >
-      <slot name="loading">
-        <p>Loading forms...</p>
-      </slot>
-    </div>
-
-    <div
-      v-else-if="!forms.length"
-      class="form-list-empty"
-    >
-      <slot name="empty">
-        <p>No forms yet. Create one to get started.</p>
-      </slot>
-    </div>
-
-    <table
-      v-else
-      class="form-list-table"
-    >
-      <thead>
-        <tr>
-          <th>Form Name</th>
-          <th>Fields</th>
-          <th>Updated</th>
-          <th
-            class="form-list-actions-col"
-            scope="col"
-          >
-            <span class="visually-hidden">Actions</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="form in forms"
-          :key="form.formId"
-        >
-          <td>{{ form.formName || '(untitled)' }}</td>
-          <td>{{ countFields(form) }}</td>
-          <td>{{ formatDate(form.updatedAt) }}</td>
-          <td class="form-list-row-actions">
-            <button
-              type="button"
-              class="form-list-icon-btn"
-              aria-label="Open form"
-              @click="emit('load', form)"
-            >
-              <IconEye :size="16" />
-            </button>
-            <button
-              type="button"
-              class="form-list-icon-btn"
-              aria-label="Edit form"
-              @click="emit('edit', form)"
-            >
-              <IconDocumentEdit :size="16" />
-            </button>
-            <button
-              type="button"
-              class="form-list-icon-btn form-list-icon-btn-danger"
-              aria-label="Delete form"
-              @click="onDelete(form)"
-            >
-              <IconTrash :size="16" />
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
-</template>
-
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import IconDocumentEdit from './icons/IconDocumentEdit.vue'
-import IconEye from './icons/IconEye.vue'
-import IconRefresh from './icons/IconRefresh.vue'
-import IconTrash from './icons/IconTrash.vue'
-import { confirm as confirmAction, useFormManagement } from '../composables/useFormManagement'
+import { confirm as confirmAction, notify, useFormManagement } from '../composables/useFormManagement'
 import type { FormSchema, ListFormsFilter } from '../types'
 
 const props = withDefaults(
@@ -151,6 +34,21 @@ const hasAdapter = computed(() => fm.hasAdapter())
 
 const forms = ref<FormSchema[]>([])
 const isLoading = ref(false)
+
+const headers = [
+  { title: 'Form Name', key: 'formName', sortable: true },
+  { title: 'Fields', key: 'fieldCount', sortable: true, align: 'end' as const, width: 100 },
+  { title: 'Updated', key: 'updatedAt', sortable: true, width: 160 },
+  { title: '', key: 'actions', sortable: false, align: 'end' as const, width: 160 },
+]
+
+const tableItems = computed(() =>
+  forms.value.map(f => ({
+    ...f,
+    fieldCount: countFields(f),
+    updatedAtFormatted: formatDate(f.updatedAt),
+  })),
+)
 
 async function reload() {
   if (!hasAdapter.value) return
@@ -191,6 +89,7 @@ async function onDelete(form: FormSchema) {
   if (!ok) return
   await fm.deleteForm(form.formId)
   forms.value = forms.value.filter(f => f.formId !== form.formId)
+  notify('success', 'Form deleted', `"${form.formName || '(untitled)'}" was removed.`)
   emit('delete', form.formId)
 }
 
@@ -208,119 +107,189 @@ function formatDate(value?: string): string {
 defineExpose({ reload })
 </script>
 
+<template>
+  <v-card
+    variant="outlined"
+    rounded="lg"
+    class="form-list"
+  >
+    <div class="form-list__header">
+      <div class="form-list__header-text">
+        <h3>{{ heading }}</h3>
+        <p
+          v-if="description"
+          class="form-list__description"
+        >
+          {{ description }}
+        </p>
+      </div>
+      <div class="form-list__header-actions">
+        <v-btn
+          icon="mdi-refresh"
+          variant="text"
+          size="small"
+          :disabled="isLoading"
+          :class="{ 'form-list__spin': isLoading }"
+          aria-label="Refresh"
+          @click="reload"
+        />
+      </div>
+    </div>
+
+    <div
+      v-if="!hasAdapter"
+      class="form-list__empty"
+    >
+      <slot name="no-adapter">
+        <v-alert
+          type="info"
+          variant="tonal"
+          density="comfortable"
+        >
+          <p class="mb-0">
+            No <code>FormStorageAdapter</code> is registered. Call
+            <code>useFormManagement().registerAdapter(adapter)</code> to
+            enable this view.
+          </p>
+        </v-alert>
+      </slot>
+    </div>
+
+    <template v-else>
+      <v-data-table
+        :headers="headers"
+        :items="tableItems"
+        :loading="isLoading"
+        item-value="formId"
+        density="comfortable"
+        hover
+        class="form-list__table"
+        sticky
+      >
+        <template #loading>
+          <div class="form-list__loading-cell">
+            <v-skeleton-loader type="table-row@5" />
+          </div>
+        </template>
+
+        <template #no-data>
+          <slot name="empty">
+            <div class="form-list__no-data">
+              <v-icon
+                icon="mdi-folder-outline"
+                size="36"
+                color="grey"
+              />
+              <p>No forms yet. Create one to get started.</p>
+            </div>
+          </slot>
+        </template>
+
+        <template #[`item.formName`]="{ item }">
+          {{ item.formName || '(untitled)' }}
+        </template>
+
+        <template #[`item.updatedAt`]="{ item }">
+          {{ item.updatedAtFormatted }}
+        </template>
+
+        <template #[`item.actions`]="{ item }">
+          <div class="form-list__row-actions">
+            <v-btn
+              icon="mdi-eye"
+              variant="text"
+              size="small"
+              aria-label="Open form"
+              @click.stop="emit('load', item)"
+            />
+            <v-btn
+              icon="mdi-file-document-edit-outline"
+              variant="text"
+              size="small"
+              aria-label="Edit form"
+              @click.stop="emit('edit', item)"
+            />
+            <v-btn
+              icon="mdi-delete"
+              variant="text"
+              size="small"
+              color="error"
+              aria-label="Delete form"
+              @click.stop="onDelete(item)"
+            />
+          </div>
+        </template>
+      </v-data-table>
+    </template>
+  </v-card>
+</template>
+
 <style scoped>
 .form-list {
+  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background: var(--form-canvas-bg);
-  border: 1px solid var(--form-border-strong);
-  border-radius: var(--form-radius-lg);
-  padding: 16px;
-  color: var(--form-text);
 }
 
-.form-list-header {
+.form-list__header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
 }
 
-.form-list-header h3 {
+.form-list__header h3 {
   margin: 0 0 2px;
   font-size: 16px;
+  font-weight: 600;
 }
 
-.form-list-description {
+.form-list__description {
   margin: 0;
-  color: var(--form-text-muted);
+  opacity: 0.65;
   font-size: 13px;
 }
 
-.form-list-icon-btn {
-  background: transparent;
-  border: none;
-  color: var(--form-text-muted);
-  padding: 6px;
-  border-radius: var(--form-radius);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.form-list__spin {
+  animation: form-list-spin 0.9s linear infinite;
 }
 
-.form-list-icon-btn:hover:not(:disabled) {
-  color: var(--form-accent);
-  background: var(--form-card-bg-hover);
+@keyframes form-list-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-.form-list-icon-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.form-list__empty {
+  padding: 6px 0;
 }
 
-.form-list-icon-btn-danger:hover:not(:disabled) {
-  color: var(--form-danger);
-  background: var(--form-danger-soft);
-}
-
-.form-list-loading,
-.form-list-empty {
-  padding: 18px 12px;
-  color: var(--form-text-muted);
-  font-size: 13px;
-  border: 1px dashed var(--form-border-soft);
-  border-radius: var(--form-radius);
-  text-align: center;
-}
-
-.form-list-empty code {
-  background: var(--form-card-bg);
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 12px;
-}
-
-.form-list-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.form-list-table th,
-.form-list-table td {
-  padding: 8px 10px;
-  text-align: start;
-  font-size: 13px;
-  border-bottom: 1px solid var(--form-divider);
-}
-
-.form-list-table th {
-  color: var(--form-label);
-  font-weight: 500;
-  background: var(--form-card-bg);
-}
-
-.form-list-row-actions {
-  display: flex;
-  gap: 4px;
-  justify-content: flex-end;
-}
-
-.form-list-actions-col {
-  text-align: end;
-  width: 1%;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
+.form-list__table :deep(.v-data-table__wrapper) {
+  border-radius: 8px;
   overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
+}
+
+.form-list__no-data {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 0;
+  opacity: 0.7;
+}
+
+.form-list__no-data p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.form-list__loading-cell {
+  padding: 12px;
+}
+
+.form-list__row-actions {
+  display: inline-flex;
+  gap: 2px;
+  justify-content: flex-end;
 }
 </style>

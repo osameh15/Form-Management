@@ -60,11 +60,16 @@ export interface TextareaField extends BaseField {
 
 export type DateMode = 'single' | 'range' | 'multi'
 export type DateType = 'date' | 'datetime' | 'time'
+export type CalendarSystem = 'gregorian' | 'jalali'
 
 export interface DateField extends BaseField {
   type: 'date'
   dateMode: DateMode
   dateType: DateType
+  /** Calendar system the user sees by default. Defaults to `'gregorian'` if
+   * absent — older schemas without this property are still valid. The
+   * canonical `modelValue` is always Gregorian ISO-8601, regardless of view. */
+  calendar?: CalendarSystem
   /** For DatePickers that render multiple side-by-side calendars. */
   dateColumns?: number
 }
@@ -172,6 +177,35 @@ export interface ListFormsFilter {
 export interface ListSubmissionsFilter {
   formId: string
   [key: string]: unknown
+}
+
+/* ---------- Component prop / emit types ---------- */
+
+export type FormDensity = 'comfortable' | 'default' | 'compact'
+
+export interface FormDatePickerProps {
+  modelValue?: string | string[] | null
+  calendar?: CalendarSystem
+  dateType?: DateType
+  dateMode?: DateMode
+  label?: string
+  placeholder?: string
+  readonly?: boolean
+  required?: boolean
+  error?: boolean
+  errorMessages?: string | string[]
+  density?: FormDensity
+}
+
+export interface FormDatePickerEmits {
+  (event: 'update:modelValue', value: string | string[] | null): void
+}
+
+export interface FormProgressProps {
+  size?: number
+  width?: number
+  color?: string
+  label?: string
 }
 
 export interface FormStorageAdapter {

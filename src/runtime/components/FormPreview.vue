@@ -1,57 +1,9 @@
-<template>
-  <div class="form-preview">
-    <h2
-      v-if="!hideTitle && schema?.formName"
-      class="form-preview-title"
-    >
-      {{ schema.formName }}
-    </h2>
-
-    <div
-      v-if="!visibleRows.length"
-      class="form-preview-empty"
-    >
-      <slot name="empty">
-        <p>No fields to preview.</p>
-      </slot>
-    </div>
-
-    <div
-      v-for="row in visibleRows"
-      :key="row.id"
-      class="form-preview-row"
-    >
-      <div
-        v-for="column in row.columns"
-        :key="column.id"
-        class="form-preview-col"
-        :style="{ gridColumn: `span ${clampColSpan(column.colSpan)}` }"
-      >
-        <slot
-          v-if="column.field.type === 'date' && hasDateSlot"
-          name="date-field"
-          :field="column.field"
-          :model-value="resolveValue(column.field)"
-          :on-update="noop"
-          :readonly="true"
-          :has-error="false"
-        />
-        <FormFieldInputInternal
-          v-else
-          :field="column.field"
-          :model-value="resolveValue(column.field)"
-          :readonly="true"
-        />
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup lang="ts">
 import { computed, useSlots } from 'vue'
 import { isSupportedFieldType } from '../schema/defaults'
 import FormFieldInputInternal from './FormFieldInputInternal.vue'
 import type {
+  FormDensity,
   FormField,
   FormSchema,
   FormSubmission,
@@ -70,10 +22,13 @@ const props = withDefaults(
     submission?: FormSubmission | FormValues | null
     /** When true, the formName is omitted at the top of the rendered output. */
     hideTitle?: boolean
+    /** Density forwarded to all rendered Vuetify form primitives. */
+    density?: FormDensity
   }>(),
   {
     submission: null,
     hideTitle: false,
+    density: 'comfortable',
   },
 )
 
@@ -115,7 +70,7 @@ function resolveValue(field: FormField) {
   return v ?? ''
 }
 
-function clampColSpan(span: number | undefined): number {
+function colSpanToCols(span: number | undefined): number {
   const n = Number(span)
   if (!Number.isFinite(n) || n < 1) return 12
   if (n > 12) return 12
@@ -123,44 +78,83 @@ function clampColSpan(span: number | undefined): number {
 }
 </script>
 
+<template>
+  <div class="form-preview">
+    <h2
+      v-if="!hideTitle && schema?.formName"
+      class="form-preview__title"
+    >
+      {{ schema.formName }}
+    </h2>
+
+    <div
+      v-if="!visibleRows.length"
+      class="form-preview__empty"
+    >
+      <slot name="empty">
+        <v-alert
+          type="info"
+          variant="tonal"
+          density="comfortable"
+          text="No fields to preview."
+        />
+      </slot>
+    </div>
+
+    <v-row
+      v-for="row in visibleRows"
+      :key="row.id"
+      no-gutters
+      class="form-preview__row"
+    >
+      <v-col
+        v-for="column in row.columns"
+        :key="column.id"
+        cols="12"
+        :md="colSpanToCols(column.colSpan)"
+        class="form-preview__col"
+      >
+        <slot
+          v-if="column.field.type === 'date' && hasDateSlot"
+          name="date-field"
+          :field="column.field"
+          :model-value="resolveValue(column.field)"
+          :on-update="noop"
+          :readonly="true"
+          :has-error="false"
+        />
+        <FormFieldInputInternal
+          v-else
+          :field="column.field"
+          :model-value="resolveValue(column.field)"
+          :readonly="true"
+          :preview="true"
+          :density="density"
+        />
+      </v-col>
+    </v-row>
+  </div>
+</template>
+
 <style scoped>
 .form-preview {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: transparent;
-  color: var(--form-text);
 }
 
-.form-preview-title {
+.form-preview__title {
   margin: 0 0 4px;
   font-size: 20px;
   font-weight: 600;
-  color: var(--form-text);
 }
 
-.form-preview-row {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.form-preview-col {
+.form-preview__col {
   min-width: 0;
+  padding: 6px;
 }
 
-.form-preview-empty {
+.form-preview__empty {
   padding: 24px 0;
-  color: var(--form-text-muted);
-  text-align: center;
-}
-
-@media (max-width: 600px) {
-  .form-preview-row {
-    grid-template-columns: 1fr;
-  }
-  .form-preview-col {
-    grid-column: 1 / -1 !important;
-  }
 }
 </style>

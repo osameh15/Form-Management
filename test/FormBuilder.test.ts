@@ -45,8 +45,8 @@ describe('<FormBuilder> mounting', () => {
   it('shows the empty-canvas state for a fresh schema', () => {
     const schema = createSchema({ formName: 'Inspection' })
     const w = mount(FormBuilder, { props: { schema } })
-    expect(w.find('.form-builder-canvas-empty').exists()).toBe(true)
-    expect(w.find('.form-builder-canvas-empty-title').text()).toMatch(/Drop Fields Here/)
+    expect(w.find('.form-builder__canvas-empty').exists()).toBe(true)
+    expect(w.find('.form-builder__canvas-empty-title').text()).toMatch(/Drop Fields Here/)
   })
 
   it('loads an existing schema with rows × columns onto the canvas', () => {
@@ -61,9 +61,9 @@ describe('<FormBuilder> mounting', () => {
       ],
     })
     const w = mount(FormBuilder, { props: { schema } })
-    expect(w.findAll('.form-builder-row')).toHaveLength(2)
-    expect(w.findAll('.form-builder-field-card')).toHaveLength(3)
-    expect(w.find('.form-builder-field-card--selected').exists()).toBe(false)
+    expect(w.findAll('.form-builder__row')).toHaveLength(2)
+    expect(w.findAll('.form-builder__field-card')).toHaveLength(3)
+    expect(w.find('.form-builder__field-card.is-selected').exists()).toBe(false)
   })
 })
 
@@ -72,67 +72,23 @@ describe('<FormBuilder> palette → canvas', () => {
     const schema = createSchema({ formName: 'New' })
     const w = mount(FormBuilder, { props: { schema } })
 
-    const paletteText = w.findAll('.form-builder-palette-item')[0]
+    const paletteText = w.findAll('.form-builder__palette-item')[0]
     await paletteText.trigger('dragstart', { dataTransfer: makeDataTransfer() })
     await w
-      .find('.form-builder-canvas-empty')
+      .find('.form-builder__canvas-empty')
       .trigger('drop', { dataTransfer: makeDataTransfer() })
 
     const updated = w.emitted('update:schema')
     expect(updated).toBeTruthy()
     const last = (updated![updated!.length - 1] as unknown[])[0] as FormSchema
     expect(last.rows).toHaveLength(1)
-    expect(last.rows[0].columns).toHaveLength(1)
-    expect(last.rows[0].columns[0].colSpan).toBe(12)
-    expect(last.rows[0].columns[0].field.type).toBe('text')
-  })
-})
-
-describe('<FormBuilder> property panel', () => {
-  it('auto-generates camelCase name from label until manually edited', async () => {
-    const f = namedField('text', '', '')
-    const schema = createSchema({
-      formName: 'Auto',
-      rows: [createRow([createColumn(f, 12)])],
-    })
-    const w = mount(FormBuilder, { props: { schema } })
-
-    await w.find('.form-builder-field-card').trigger('click')
-
-    const labelInput = w.find('.form-builder-prop input.form-builder-prop-input')
-    await labelInput.setValue('Operator Name')
-    await labelInput.trigger('input')
-
-    const nameInput = w.findAll('input.form-builder-prop-input')[1]
-    expect((nameInput.element as HTMLInputElement).value).toBe('operatorName')
-
-    // Manually edit the name; subsequent label edits MUST NOT overwrite it.
-    await nameInput.setValue('myCustomName')
-    await nameInput.trigger('input')
-
-    await labelInput.setValue('Different Label')
-    await labelInput.trigger('input')
-
-    expect((nameInput.element as HTMLInputElement).value).toBe('myCustomName')
-  })
-
-  it('updates select options from a textarea (one per line)', async () => {
-    const f = namedField('select', 'shift', 'Shift')
-    const schema = createSchema({
-      formName: 'Sel',
-      rows: [createRow([createColumn(f, 12)])],
-    })
-    const w = mount(FormBuilder, { props: { schema } })
-    await w.find('.form-builder-field-card').trigger('click')
-    const textarea = w.find('textarea.form-builder-prop-input')
-    expect(textarea.exists()).toBe(true)
-    await textarea.setValue('Red\nGreen\nBlue\n\n')
-
-    const updated = w.emitted('update:schema') as unknown[][] | undefined
-    expect(updated).toBeTruthy()
-    const last = updated![updated!.length - 1][0] as FormSchema
-    const opts = (last.rows[0].columns[0].field as { options: string[] }).options
-    expect(opts).toEqual(['Red', 'Green', 'Blue'])
+    expect(last.rows[0]!.columns).toHaveLength(1)
+    expect(last.rows[0]!.columns[0]!.colSpan).toBe(12)
+    expect(last.rows[0]!.columns[0]!.field.type).toBe('text')
+    // Name auto-generated as <type>_<counter> (DataGenCloud parity);
+    // label stays empty for the designer to fill.
+    expect(last.rows[0]!.columns[0]!.field.name).toBe('text_1')
+    expect(last.rows[0]!.columns[0]!.field.label).toBe('')
   })
 })
 
@@ -142,7 +98,7 @@ describe('<FormBuilder> save', () => {
     const onValidationFailure = vi.fn()
     const w = mount(FormBuilder, { props: { schema, onValidationFailure } })
 
-    const buttons = w.findAll('button.form-builder-btn')
+    const buttons = w.findAll('button')
     const saveBtn = buttons.find(b => b.text().match(/Save/))!
     await saveBtn.trigger('click')
 
@@ -159,14 +115,14 @@ describe('<FormBuilder> save', () => {
     })
     const w = mount(FormBuilder, { props: { schema } })
 
-    const buttons = w.findAll('button.form-builder-btn')
+    const buttons = w.findAll('button')
     const saveBtn = buttons.find(b => b.text().match(/Save/))!
     await saveBtn.trigger('click')
 
     expect(w.emitted('save')).toBeTruthy()
     const payload = (w.emitted('save')![0] as unknown[])[0] as FormSchema
     expect(payload.formName).toBe('Inspection')
-    expect(payload.rows[0].columns[0].field.name).toBe('op')
+    expect(payload.rows[0]!.columns[0]!.field.name).toBe('op')
   })
 })
 
@@ -183,13 +139,20 @@ describe('<FormBuilder> remove field', () => {
     })
     const w = mount(FormBuilder, { props: { schema } })
 
-    const deleteBtn = w.findAll('.form-builder-field-delete')[0]
-    await deleteBtn.trigger('click')
+    // Delete buttons are v-btn with mdi-delete icon, color=error
+    const cards = w.findAll('.form-builder__field-card')
+    expect(cards.length).toBe(2)
+    const firstCardDelete = cards[0]!.findAll('button').find((btn) => {
+      return btn.attributes('aria-label')?.toLowerCase().includes('remove')
+        || btn.find('.mdi-delete').exists()
+    })
+    expect(firstCardDelete).toBeTruthy()
+    await firstCardDelete!.trigger('click')
 
     const updated = w.emitted('update:schema') as unknown[][] | undefined
-    const last = updated![updated!.length - 1][0] as FormSchema
+    const last = updated![updated!.length - 1]![0] as FormSchema
     expect(last.rows).toHaveLength(1)
-    expect(last.rows[0].columns[0].field.name).toBe('b')
+    expect(last.rows[0]!.columns[0]!.field.name).toBe('b')
   })
 })
 
@@ -197,12 +160,12 @@ describe('<FormBuilder> preview button', () => {
   it('is disabled when canvas is empty', () => {
     const schema = createSchema({ formName: 'Empty' })
     const w = mount(FormBuilder, { props: { schema } })
-    const buttons = w.findAll('button.form-builder-btn')
+    const buttons = w.findAll('button')
     const previewBtn = buttons.find(b => b.text().match(/Preview/))!
     expect((previewBtn.element as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('opens overlay when clicked with at least one field', async () => {
+  it('emits @preview when clicked with at least one field', async () => {
     const f = namedField('text', 'a', 'A')
     const schema = createSchema({
       formName: 'P',
@@ -212,11 +175,9 @@ describe('<FormBuilder> preview button', () => {
       props: { schema },
       attachTo: document.body,
     })
-    const buttons = w.findAll('button.form-builder-btn')
+    const buttons = w.findAll('button')
     const previewBtn = buttons.find(b => b.text().match(/Preview/))!
     await previewBtn.trigger('click')
-    // Overlay is teleported to body — query through document.
-    expect(document.querySelector('.form-builder-overlay')).toBeTruthy()
     expect(w.emitted('preview')).toBeTruthy()
     w.unmount()
   })

@@ -72,11 +72,11 @@ describe('useFormManagement', () => {
     expect((adapter.listForms as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0]).toEqual({ owner: 'alice' })
   })
 
-  it('setTheme reflects the value in document data attribute', () => {
+  it('setTheme updates the reactive theme ref', () => {
     const fm = useFormManagement()
-    fm.setTheme('light')
-    expect(document.documentElement.getAttribute('data-form-theme')).toBe('light')
-    fm.setTheme('dark')
-    expect(document.documentElement.getAttribute('data-form-theme')).toBe('dark')
+    fm.setTheme('formLight')
+    expect(fm.theme.value).toBe('formLight')
+    fm.setTheme('formDark')
+    expect(fm.theme.value).toBe('formDark')
   })
 })

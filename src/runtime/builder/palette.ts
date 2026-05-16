@@ -4,16 +4,10 @@ export interface PaletteItem {
   type: FieldType
   label: string
   description: string
-  /** CSS color used by the palette item's icon avatar. */
+  /** Vuetify color name (or any CSS color) used by the palette item's icon avatar. */
   color: string
-  /** Component name from `runtime/components/icons` to render inside the avatar. */
-  icon:
-    | 'IconText'
-    | 'IconNumber'
-    | 'IconSelect'
-    | 'IconCheckbox'
-    | 'IconTextarea'
-    | 'IconCalendar'
+  /** MDI icon name rendered inside the avatar via `<v-icon>`. */
+  icon: string
 }
 
 export const PALETTE_ITEMS: ReadonlyArray<PaletteItem> = [
@@ -21,42 +15,42 @@ export const PALETTE_ITEMS: ReadonlyArray<PaletteItem> = [
     type: 'text',
     label: 'Text',
     description: 'Single-line text input',
-    color: '#00ffff',
-    icon: 'IconText',
+    color: 'primary',
+    icon: 'mdi-form-textbox',
   },
   {
     type: 'number',
     label: 'Number',
     description: 'Numeric input with optional unit',
-    color: '#30e0a1',
-    icon: 'IconNumber',
+    color: 'success',
+    icon: 'mdi-numeric',
   },
   {
     type: 'select',
     label: 'Select',
     description: 'Dropdown of pre-defined options',
-    color: '#77b8f1',
-    icon: 'IconSelect',
+    color: 'info',
+    icon: 'mdi-form-dropdown',
   },
   {
     type: 'checkbox',
     label: 'Checkbox',
     description: 'Boolean true / false toggle',
-    color: '#ffd700',
-    icon: 'IconCheckbox',
+    color: 'warning',
+    icon: 'mdi-checkbox-marked',
   },
   {
     type: 'textarea',
     label: 'Textarea',
     description: 'Multi-line text input',
-    color: '#9b8cff',
-    icon: 'IconTextarea',
+    color: 'secondary',
+    icon: 'mdi-form-textarea',
   },
   {
     type: 'date',
     label: 'Date',
     description: 'Date / datetime / time picker',
-    color: '#ff8c69',
-    icon: 'IconCalendar',
+    color: 'error',
+    icon: 'mdi-calendar',
   },
 ]
