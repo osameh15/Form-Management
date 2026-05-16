@@ -1,7 +1,7 @@
 {
   "name": "nuxt-form-management",
-  "version": "0.1.0",
-  "description": "A zero-dependency Nuxt 3 / 4 form-builder + form-renderer module — drag-and-drop designer, JSON schema, no Vuetify required.",
+  "version": "1.0.0",
+  "description": "Nuxt 3 / 4 form-builder + form-renderer module — Vuetify 3, MDI, drag-and-drop designer, JSON schema, built-in Jalali + Gregorian date picker.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/osameh15/Form-Management.git"
@@ -14,12 +14,17 @@
     "nuxt",
     "nuxt-module",
     "vue",
+    "vuetify",
+    "mdi",
     "form",
     "form-builder",
     "form-renderer",
     "form-preview",
     "drag-and-drop",
-    "schema"
+    "schema",
+    "jalali",
+    "shamsi",
+    "persian-datepicker"
   ],
   "license": "MIT",
   "type": "module",
@@ -31,7 +36,8 @@
     "./legacy": {
       "types": "./dist/runtime/schema/legacy.d.ts",
       "import": "./dist/runtime/schema/legacy.js"
-    }
+    },
+    "./fonts/shabnam.css": "./dist/runtime/assets/styles/form-fonts.css"
   },
   "main": "./dist/module.mjs",
   "types": "./dist/types.d.mts",
@@ -54,10 +60,26 @@
   "dependencies": {
     "@nuxt/kit": "^3.13.0 || ^4.0.0"
   },
+  "peerDependencies": {
+    "@mdi/font": "^7.4.0",
+    "nuxt-confirm-dialog": "^1.1.0",
+    "nuxt-toast-notification": "^1.1.0",
+    "vue": "^3.5.0",
+    "vuetify": "^3.9.0"
+  },
+  "peerDependenciesMeta": {
+    "nuxt-confirm-dialog": {
+      "optional": true
+    },
+    "nuxt-toast-notification": {
+      "optional": true
+    }
+  },
   "overrides": {
     "commander": "^13.0.0"
   },
   "devDependencies": {
+    "@mdi/font": "7.4.47",
     "@nuxt/eslint-config": "^1.15.2",
     "@nuxt/module-builder": "^1.0.2",
     "@nuxt/schema": "^4.4.2",
@@ -67,8 +89,13 @@
     "eslint": "^9.10.0",
     "happy-dom": "^15.7.4",
     "nuxt": "^4.4.2",
+    "nuxt-confirm-dialog": "^1.1.0",
+    "nuxt-toast-notification": "^1.1.0",
+    "sass": "^1.93.3",
     "typescript": "^5.5.0",
+    "vite-plugin-vuetify": "^2.1.3",
     "vitest": "^2.1.1",
-    "vue-tsc": "^2.0.0"
+    "vue-tsc": "^2.0.0",
+    "vuetify": "^3.9.7"
   }
 }

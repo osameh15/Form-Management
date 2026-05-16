@@ -1,429 +1,12 @@
-<template>
-  <div class="form-builder">
-    <!-- Form-level metadata + actions -->
-    <header class="form-builder-topbar">
-      <div class="form-builder-meta">
-        <label class="form-builder-meta-field">
-          <span class="form-builder-meta-label">Form name</span>
-          <input
-            v-model="schemaModel.formName"
-            type="text"
-            class="form-builder-meta-input"
-            placeholder="Untitled form"
-          >
-        </label>
-      </div>
-      <div class="form-builder-actions">
-        <button
-          type="button"
-          class="form-builder-btn form-builder-btn-secondary"
-          :disabled="totalFieldCount === 0"
-          @click="openPreview"
-        >
-          <IconEye :size="16" />
-          Preview
-        </button>
-        <button
-          type="button"
-          class="form-builder-btn form-builder-btn-primary"
-          :disabled="isSaving"
-          @click="handleSave"
-        >
-          <IconSave :size="16" />
-          {{ saveLabel }}
-        </button>
-      </div>
-    </header>
-
-    <slot
-      name="filters"
-      :schema="schemaModel"
-      :update="patchMetadata"
-    />
-
-    <!-- 3-pane layout -->
-    <div class="form-builder-grid">
-      <!-- ░░░░ PALETTE ░░░░ -->
-      <aside
-        class="form-builder-palette"
-        aria-label="Field palette"
-      >
-        <div class="form-builder-palette-header">
-          <IconPalette :size="18" />
-          <h3>Field Palette</h3>
-        </div>
-        <p class="form-builder-palette-hint">
-          Drag fields onto the canvas
-        </p>
-        <ul class="form-builder-palette-list">
-          <li
-            v-for="item in PALETTE_ITEMS"
-            :key="item.type"
-            class="form-builder-palette-item"
-            draggable="true"
-            @dragstart="onPaletteDragStart($event, item.type)"
-            @dragend="onDragEnd"
-          >
-            <span
-              class="form-builder-palette-avatar"
-              :style="{ backgroundColor: item.color }"
-            >
-              <component
-                :is="iconMap[item.icon]"
-                :size="18"
-              />
-            </span>
-            <span class="form-builder-palette-text">
-              <span class="form-builder-palette-title">{{ item.label }}</span>
-              <span class="form-builder-palette-desc">{{ item.description }}</span>
-            </span>
-          </li>
-        </ul>
-      </aside>
-
-      <!-- ░░░░ CANVAS ░░░░ -->
-      <section
-        class="form-builder-canvas"
-        aria-label="Form canvas"
-        @dragover.prevent
-        @dragleave="onCanvasDragLeave"
-      >
-        <div class="form-builder-canvas-header">
-          <IconDocumentEdit :size="18" />
-          <h3>Form Canvas</h3>
-        </div>
-
-        <div
-          v-if="!schemaModel.rows.length"
-          class="form-builder-canvas-empty"
-          @drop.prevent="onDropAtEnd"
-          @dragenter.prevent="onCanvasDragEnter"
-          @dragover.prevent
-        >
-          <IconPlus :size="32" />
-          <p class="form-builder-canvas-empty-title">
-            Drop Fields Here
-          </p>
-          <p class="form-builder-canvas-empty-hint">
-            Drag a field type from the palette to start building
-          </p>
-        </div>
-
-        <div
-          v-else
-          class="form-builder-rows"
-        >
-          <!-- Drop zone: above first row -->
-          <div
-            v-show="dragState && !isDraggingSoleFieldOfRow(0)"
-            class="form-builder-dropzone form-builder-dropzone-row"
-            @drop.prevent="onDropAboveRow(0)"
-            @dragover.prevent
-            @dragenter.prevent="onZoneEnter"
-            @dragleave="onZoneLeave"
-          >
-            <span>Drop here</span>
-          </div>
-
-          <template
-            v-for="(row, rowIndex) in schemaModel.rows"
-            :key="row.id"
-          >
-            <div class="form-builder-row">
-              <div
-                v-for="(column, colIndex) in row.columns"
-                :key="column.id"
-                class="form-builder-col"
-                :style="{ gridColumn: `span ${clampColSpan(column.colSpan)}` }"
-              >
-                <!-- Drop zone: left of column 0 (only if row has <3 cols) -->
-                <div
-                  v-show="
-                    dragState
-                      && colIndex === 0
-                      && row.columns.length < 3
-                      && !(dragState.kind === 'field' && dragState.rowIndex === rowIndex && row.columns.length === 1)
-                  "
-                  class="form-builder-dropzone form-builder-dropzone-col"
-                  @drop.prevent="onDropLeftOfColumn(rowIndex)"
-                  @dragover.prevent
-                  @dragenter.prevent="onZoneEnter"
-                  @dragleave="onZoneLeave"
-                >
-                  <span>Drop</span>
-                </div>
-
-                <!-- Field card -->
-                <article
-                  class="form-builder-field-card"
-                  :class="{
-                    'form-builder-field-card--selected':
-                      selectedFieldId === column.field.id,
-                  }"
-                  @click="selectField(column.field.id)"
-                >
-                  <header class="form-builder-field-card-header">
-                    <button
-                      type="button"
-                      class="form-builder-field-drag"
-                      title="Drag to reorder"
-                      draggable="true"
-                      @click.stop
-                      @dragstart="onFieldDragStart($event, rowIndex, colIndex)"
-                      @dragend="onDragEnd"
-                    >
-                      <IconDragHandle :size="18" />
-                    </button>
-                    <span
-                      class="form-builder-field-chip"
-                      :style="{ backgroundColor: paletteColorFor(column.field.type) }"
-                    >
-                      <component
-                        :is="iconMap[paletteIconFor(column.field.type)]"
-                        :size="14"
-                      />
-                      {{ paletteLabelFor(column.field.type) }}
-                    </span>
-                    <button
-                      type="button"
-                      class="form-builder-field-delete"
-                      title="Remove field"
-                      @click.stop="removeField(rowIndex, colIndex)"
-                    >
-                      <IconTrash :size="16" />
-                    </button>
-                  </header>
-                  <div class="form-builder-field-preview">
-                    <FormFieldInputInternal
-                      :field="column.field"
-                      :model-value="previewValueFor(column.field)"
-                      :readonly="true"
-                    />
-                  </div>
-                </article>
-
-                <!-- Drop zone: right of last column (only if row has <3 cols) -->
-                <div
-                  v-show="
-                    dragState
-                      && colIndex === row.columns.length - 1
-                      && row.columns.length < 3
-                      && !(dragState.kind === 'field' && dragState.rowIndex === rowIndex && row.columns.length === 1)
-                  "
-                  class="form-builder-dropzone form-builder-dropzone-col"
-                  @drop.prevent="onDropRightOfColumn(rowIndex)"
-                  @dragover.prevent
-                  @dragenter.prevent="onZoneEnter"
-                  @dragleave="onZoneLeave"
-                >
-                  <span>Drop</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Drop zone: below this row -->
-            <div
-              v-show="
-                dragState
-                  && !(dragState.kind === 'field' && dragState.rowIndex === rowIndex && row.columns.length === 1)
-                  && !(dragState.kind === 'field' && dragState.rowIndex === rowIndex + 1 && schemaModel.rows[rowIndex + 1]?.columns.length === 1)
-              "
-              class="form-builder-dropzone form-builder-dropzone-row"
-              @drop.prevent="onDropAboveRow(rowIndex + 1)"
-              @dragover.prevent
-              @dragenter.prevent="onZoneEnter"
-              @dragleave="onZoneLeave"
-            >
-              <span>Drop here</span>
-            </div>
-          </template>
-        </div>
-      </section>
-
-      <!-- ░░░░ PROPERTY PANEL ░░░░ -->
-      <aside
-        class="form-builder-properties"
-        aria-label="Field properties"
-      >
-        <div class="form-builder-properties-header">
-          <IconList :size="18" />
-          <h3>Properties</h3>
-        </div>
-
-        <div
-          v-if="!selectedField"
-          class="form-builder-properties-empty"
-        >
-          <p>Select a field on the canvas to edit its properties.</p>
-        </div>
-
-        <div
-          v-else
-          class="form-builder-properties-form"
-        >
-          <label class="form-builder-prop">
-            <span class="form-builder-prop-label">Label</span>
-            <input
-              v-model="selectedField.label"
-              type="text"
-              class="form-builder-prop-input"
-              placeholder="Operator"
-              @input="onLabelInput"
-            >
-          </label>
-
-          <label class="form-builder-prop">
-            <span class="form-builder-prop-label">Name</span>
-            <input
-              v-model="selectedField.name"
-              type="text"
-              class="form-builder-prop-input"
-              placeholder="operator"
-              :pattern="namePattern"
-              @input="onNameInput"
-            >
-            <span class="form-builder-prop-hint">
-              Letters, numbers, underscore. Cannot start with a number.
-            </span>
-          </label>
-
-          <label
-            v-if="selectedField.type !== 'checkbox'"
-            class="form-builder-prop"
-          >
-            <span class="form-builder-prop-label">Placeholder</span>
-            <input
-              v-model="selectedField.placeholder"
-              type="text"
-              class="form-builder-prop-input"
-              placeholder="Optional placeholder text"
-            >
-          </label>
-
-          <!-- per-type extras -->
-          <label
-            v-if="selectedField.type === 'number'"
-            class="form-builder-prop"
-          >
-            <span class="form-builder-prop-label">Unit</span>
-            <input
-              v-model="(selectedField as { unit: string }).unit"
-              type="text"
-              class="form-builder-prop-input"
-              placeholder="kg, %, m, ..."
-            >
-          </label>
-
-          <label
-            v-if="selectedField.type === 'select'"
-            class="form-builder-prop"
-          >
-            <span class="form-builder-prop-label">Options (one per line)</span>
-            <textarea
-              :value="optionsText"
-              class="form-builder-prop-input form-builder-prop-textarea"
-              rows="4"
-              placeholder="Red&#10;Green&#10;Blue"
-              @input="onOptionsInput($event)"
-            />
-          </label>
-
-          <div
-            v-if="selectedField.type === 'date'"
-            class="form-builder-prop-row"
-          >
-            <label class="form-builder-prop">
-              <span class="form-builder-prop-label">Type</span>
-              <select
-                v-model="(selectedField as { dateType: 'date' | 'datetime' | 'time' }).dateType"
-                class="form-builder-prop-input"
-              >
-                <option value="date">
-                  Date
-                </option>
-                <option value="datetime">
-                  Date + time
-                </option>
-                <option value="time">
-                  Time
-                </option>
-              </select>
-            </label>
-            <label class="form-builder-prop">
-              <span class="form-builder-prop-label">Mode</span>
-              <select
-                v-model="(selectedField as { dateMode: 'single' | 'range' | 'multi' }).dateMode"
-                class="form-builder-prop-input"
-              >
-                <option value="single">
-                  Single
-                </option>
-                <option value="range">
-                  Range
-                </option>
-                <option value="multi">
-                  Multi
-                </option>
-              </select>
-            </label>
-          </div>
-
-          <label class="form-builder-prop form-builder-prop-checkbox">
-            <input
-              v-model="selectedField.required"
-              type="checkbox"
-              class="form-builder-prop-checkbox-input"
-            >
-            <span class="form-builder-prop-label">Required</span>
-          </label>
-        </div>
-      </aside>
-    </div>
-
-    <!-- Preview overlay -->
-    <Teleport to="body">
-      <div
-        v-if="showPreview"
-        class="form-builder-overlay"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Form preview"
-        @click.self="closePreview"
-        @keydown.esc="closePreview"
-      >
-        <div class="form-builder-overlay-card">
-          <header class="form-builder-overlay-header">
-            <h3>Preview · {{ schemaModel.formName || 'Untitled form' }}</h3>
-            <button
-              type="button"
-              class="form-builder-icon-btn"
-              aria-label="Close preview"
-              @click="closePreview"
-            >
-              <IconClose :size="18" />
-            </button>
-          </header>
-          <div class="form-builder-overlay-body">
-            <FormPreview
-              :schema="schemaModel"
-              hide-title
-            />
-          </div>
-        </div>
-      </div>
-    </Teleport>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import {
   PALETTE_ITEMS,
   type PaletteItem,
 } from '../builder/palette'
 import {
-  camelCaseFromLabel,
   findFieldPosition,
+  generateUniqueFieldName,
   insertColumnAt,
   insertRowAt,
   newColumnFromPalette,
@@ -435,27 +18,15 @@ import { createSchema } from '../schema/defaults'
 import { validateSchema } from '../schema/validate'
 import { notify } from '../composables/useFormManagement'
 import type {
+  CalendarSystem,
+  DateMode,
+  DateType,
   FieldType,
   FormField,
   FormSchema,
 } from '../types'
 import FormFieldInputInternal from './FormFieldInputInternal.vue'
-import FormPreview from './FormPreview.vue'
-import IconCalendar from './icons/IconCalendar.vue'
-import IconCheckbox from './icons/IconCheckbox.vue'
-import IconClose from './icons/IconClose.vue'
-import IconDocumentEdit from './icons/IconDocumentEdit.vue'
-import IconDragHandle from './icons/IconDragHandle.vue'
-import IconEye from './icons/IconEye.vue'
-import IconList from './icons/IconList.vue'
-import IconNumber from './icons/IconNumber.vue'
-import IconPalette from './icons/IconPalette.vue'
-import IconPlus from './icons/IconPlus.vue'
-import IconSave from './icons/IconSave.vue'
-import IconSelect from './icons/IconSelect.vue'
-import IconText from './icons/IconText.vue'
-import IconTextarea from './icons/IconTextarea.vue'
-import IconTrash from './icons/IconTrash.vue'
+import FormRenderer from './FormRenderer.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -466,8 +37,7 @@ const props = withDefaults(
     saveLabel?: string
     /**
      * Optional callback invoked when validation fails on save. Receives
-     * a title + message + errors triple. Falls through to console.warn
-     * if not supplied.
+     * a title + message pair. Falls through to `notify()` if not supplied.
      */
     onValidationFailure?: (title: string, message: string) => void
   }>(),
@@ -493,7 +63,6 @@ watch(
     if (next && next !== schemaModel.value) {
       schemaModel.value = cloneSchema(next)
       selectedFieldId.value = null
-      manuallyNamedFieldIds.clear()
     }
   },
 )
@@ -532,24 +101,19 @@ function selectField(fieldId: string) {
   selectedFieldId.value = fieldId
 }
 
-/* ---------- name auto-generation ---------- */
+/* ---------- name auto-generation ----------
+ *
+ * The field `name` (parameter key) is generated as `<type>_<counter>`
+ * the moment the field is dropped onto the canvas (see the palette
+ * branches in the drop handlers). It is NOT derived from the label —
+ * the label is the designer's free-text concern and `name` stays a
+ * stable, code-friendly identifier the designer may still hand-edit.
+ */
 
-const manuallyNamedFieldIds = new Set<string>()
-
-function onLabelInput() {
-  const f = selectedField.value
-  if (!f) return
-  if (manuallyNamedFieldIds.has(f.id)) return
-  f.name = camelCaseFromLabel(f.label)
+function assignGeneratedName(field: FormField) {
+  if (field.name) return
+  field.name = generateUniqueFieldName(field.type, schemaModel.value.rows)
 }
-
-function onNameInput() {
-  const f = selectedField.value
-  if (!f) return
-  manuallyNamedFieldIds.add(f.id)
-}
-
-const namePattern = '^[a-zA-Z_][a-zA-Z0-9_]*$'
 
 /* ---------- select options ---------- */
 
@@ -559,10 +123,9 @@ const optionsText = computed(() => {
   return ((f as { options?: string[] }).options ?? []).join('\n')
 })
 
-function onOptionsInput(event: Event) {
+function onOptionsInput(raw: string) {
   const f = selectedField.value
   if (!f || f.type !== 'select') return
-  const raw = (event.target as HTMLTextAreaElement).value
   const parsed = raw
     .split(/\r?\n/)
     .map(line => line.trim())
@@ -572,25 +135,16 @@ function onOptionsInput(event: Event) {
 
 /* ---------- palette helpers ---------- */
 
-const iconMap = {
-  IconText,
-  IconNumber,
-  IconSelect,
-  IconCheckbox,
-  IconTextarea,
-  IconCalendar,
-} as const
-
 function findPalette(type: string): PaletteItem | undefined {
   return PALETTE_ITEMS.find(p => p.type === type)
 }
 
 function paletteColorFor(type: string): string {
-  return findPalette(type)?.color ?? '#7f9dbb'
+  return findPalette(type)?.color ?? 'grey'
 }
 
-function paletteIconFor(type: string): PaletteItem['icon'] {
-  return findPalette(type)?.icon ?? 'IconText'
+function paletteIconFor(type: string): string {
+  return findPalette(type)?.icon ?? 'mdi-form-textbox'
 }
 
 function paletteLabelFor(type: string): string {
@@ -604,7 +158,7 @@ function previewValueFor(field: FormField): unknown {
   return ''
 }
 
-/* ---------- drag-drop state (module-scoped to survive across handlers) ---------- */
+/* ---------- drag-drop state ---------- */
 
 interface PaletteDrag {
   kind: 'palette'
@@ -619,12 +173,40 @@ type DragState = PaletteDrag | FieldDrag | null
 
 const dragState = ref<DragState>(null)
 
+/**
+ * Drop zones are revealed on a 50ms delay (not synchronously in
+ * `dragstart`). Showing/inserting them in the same tick as `dragstart`
+ * reflows the canvas while the browser is still capturing the drag, which
+ * aborts the native drag for every card except the one already at the
+ * top — the classic "only the first object moves" bug. The original
+ * DataGenCloud builder uses the exact same deferred-reveal trick.
+ */
+const showDropZones = ref(false)
+let dropZoneTimer: ReturnType<typeof setTimeout> | null = null
+
+function revealDropZonesSoon() {
+  if (dropZoneTimer) clearTimeout(dropZoneTimer)
+  dropZoneTimer = setTimeout(() => {
+    showDropZones.value = true
+  }, 50)
+}
+
+function endDrag() {
+  if (dropZoneTimer) {
+    clearTimeout(dropZoneTimer)
+    dropZoneTimer = null
+  }
+  dragState.value = null
+  showDropZones.value = false
+}
+
 function onPaletteDragStart(event: DragEvent, type: FieldType) {
   dragState.value = { kind: 'palette', type }
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = 'copy'
     event.dataTransfer.setData('text/plain', `palette:${type}`)
   }
+  revealDropZonesSoon()
 }
 
 function onFieldDragStart(event: DragEvent, rowIndex: number, colIndex: number) {
@@ -633,11 +215,16 @@ function onFieldDragStart(event: DragEvent, rowIndex: number, colIndex: number) 
     event.dataTransfer.effectAllowed = 'move'
     event.dataTransfer.setData('text/plain', `field:${rowIndex}:${colIndex}`)
   }
+  revealDropZonesSoon()
 }
 
 function onDragEnd() {
-  dragState.value = null
+  endDrag()
 }
+
+onBeforeUnmount(() => {
+  if (dropZoneTimer) clearTimeout(dropZoneTimer)
+})
 
 function isDraggingSoleFieldOfRow(rowIndex: number): boolean {
   if (!dragState.value || dragState.value.kind !== 'field') return false
@@ -651,24 +238,23 @@ function isDraggingSoleFieldOfRow(rowIndex: number): boolean {
 
 function onDropAboveRow(rowIndex: number) {
   const ds = dragState.value
-  dragState.value = null
+  endDrag()
   if (!ds) return
 
   if (ds.kind === 'palette') {
     const newRow = newRowFromPalette(ds.type)
+    assignGeneratedName(newRow.columns[0]!.field)
     schemaModel.value.rows = insertRowAt(schemaModel.value.rows, rowIndex, newRow)
-    selectedFieldId.value = newRow.columns[0].field.id
+    selectedFieldId.value = newRow.columns[0]!.field.id
     return
   }
 
-  // Moving an existing field. Pull from source, insert into a new row.
   const sourceRow = schemaModel.value.rows[ds.rowIndex]
   if (!sourceRow) return
   const movedColumn = removeColumnAt(sourceRow, ds.colIndex)
   if (!movedColumn) return
   movedColumn.colSpan = 12
 
-  // Adjust target index if removing from above shifts the rows.
   let targetRowIndex = rowIndex
   if (ds.rowIndex < rowIndex && sourceRow.columns.length === 0) {
     targetRowIndex -= 1
@@ -689,13 +275,12 @@ function onDropRightOfColumn(rowIndex: number) {
 }
 
 function onDropAtEnd() {
-  // Used on the empty-canvas drop zone.
   onDropAboveRow(schemaModel.value.rows.length)
 }
 
 function insertIntoRow(targetRowIndex: number, targetColIndex: number) {
   const ds = dragState.value
-  dragState.value = null
+  endDrag()
   if (!ds) return
 
   const targetRow = schemaModel.value.rows[targetRowIndex]
@@ -704,20 +289,18 @@ function insertIntoRow(targetRowIndex: number, targetColIndex: number) {
 
   if (ds.kind === 'palette') {
     const newCol = newColumnFromPalette(ds.type)
+    assignGeneratedName(newCol.field)
     insertColumnAt(targetRow, targetColIndex, newCol)
     selectedFieldId.value = newCol.field.id
     return
   }
 
-  // Moving an existing field within the schema.
   const sourceRow = schemaModel.value.rows[ds.rowIndex]
   if (!sourceRow) return
-  if (sourceRow === targetRow && sourceRow.columns.length === 1) return // no-op
+  if (sourceRow === targetRow && sourceRow.columns.length === 1) return
   const moved = removeColumnAt(sourceRow, ds.colIndex)
   if (!moved) return
 
-  // Adjust insertion index when source and target are the same row and
-  // we removed a column before the insertion point.
   let adjustedTargetColIndex = targetColIndex
   if (sourceRow === targetRow && ds.colIndex < targetColIndex) {
     adjustedTargetColIndex = targetColIndex - 1
@@ -730,15 +313,10 @@ function makeRowId(): string {
   return `row-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-function onCanvasDragEnter() {
-  // Highlight handled per-zone via @dragenter.prevent on each dropzone.
-}
-function onCanvasDragLeave() {
-  // No-op; per-zone handlers manage state.
-}
 function onZoneEnter(event: DragEvent) {
   ;(event.currentTarget as HTMLElement)?.classList.add('is-active')
 }
+
 function onZoneLeave(event: DragEvent) {
   ;(event.currentTarget as HTMLElement)?.classList.remove('is-active')
 }
@@ -798,7 +376,7 @@ function patchMetadata(patch: Record<string, unknown>) {
   schemaModel.value.metadata = { ...(schemaModel.value.metadata ?? {}), ...patch }
 }
 
-function clampColSpan(span: number | undefined): number {
+function colSpanToCols(span: number | undefined): number {
   const n = Number(span)
   if (!Number.isFinite(n) || n < 1) return 12
   if (n > 12) return 12
@@ -814,497 +392,907 @@ defineExpose({
 })
 </script>
 
+<template>
+  <div class="form-builder">
+    <!-- Topbar -->
+    <v-card
+      class="form-builder__topbar"
+      variant="outlined"
+      rounded="lg"
+    >
+      <div class="form-builder__topbar-inner">
+        <v-text-field
+          v-model="schemaModel.formName"
+          label="Form name"
+          placeholder="Untitled form"
+          variant="outlined"
+          density="comfortable"
+          hide-details
+          class="form-builder__name-input"
+        />
+
+        <div class="form-builder__topbar-actions">
+          <v-btn
+            variant="text"
+            prepend-icon="mdi-eye"
+            :disabled="totalFieldCount === 0"
+            @click="openPreview"
+          >
+            Preview
+          </v-btn>
+          <v-btn
+            color="primary"
+            variant="elevated"
+            prepend-icon="mdi-content-save"
+            :loading="isSaving"
+            @click="handleSave"
+          >
+            {{ saveLabel }}
+          </v-btn>
+        </div>
+      </div>
+    </v-card>
+
+    <slot
+      name="filters"
+      :schema="schemaModel"
+      :update="patchMetadata"
+    />
+
+    <!-- 3-pane layout -->
+    <v-row
+      no-gutters
+      class="form-builder__grid"
+    >
+      <!-- PALETTE -->
+      <v-col
+        cols="12"
+        md="3"
+        class="form-builder__pane-wrapper"
+      >
+        <v-card
+          variant="outlined"
+          rounded="lg"
+          class="form-builder__pane"
+        >
+          <div class="form-builder__pane-header">
+            <v-icon
+              color="primary"
+              icon="mdi-palette"
+            />
+            <h3>Field Palette</h3>
+          </div>
+          <p class="form-builder__pane-hint">
+            Drag fields onto the canvas
+          </p>
+          <v-list
+            lines="two"
+            density="comfortable"
+            class="form-builder__palette-list"
+          >
+            <v-list-item
+              v-for="item in PALETTE_ITEMS"
+              :key="item.type"
+              class="form-builder__palette-item"
+              draggable="true"
+              @dragstart="(e: DragEvent) => onPaletteDragStart(e, item.type)"
+              @dragend="onDragEnd"
+            >
+              <template #prepend>
+                <v-avatar
+                  :color="item.color"
+                  size="36"
+                >
+                  <v-icon
+                    :icon="item.icon"
+                    color="white"
+                  />
+                </v-avatar>
+              </template>
+              <v-list-item-title>{{ item.label }}</v-list-item-title>
+              <v-list-item-subtitle>{{ item.description }}</v-list-item-subtitle>
+            </v-list-item>
+          </v-list>
+        </v-card>
+      </v-col>
+
+      <!-- CANVAS -->
+      <v-col
+        cols="12"
+        md="6"
+        class="form-builder__pane-wrapper"
+      >
+        <v-card
+          variant="outlined"
+          rounded="lg"
+          class="form-builder__pane form-builder__canvas"
+        >
+          <div class="form-builder__pane-header">
+            <v-icon
+              color="primary"
+              icon="mdi-file-document-edit-outline"
+            />
+            <h3>Form Canvas</h3>
+          </div>
+
+          <div
+            v-if="!schemaModel.rows.length"
+            class="form-builder__canvas-empty"
+            @drop.prevent="onDropAtEnd"
+            @dragenter.prevent
+            @dragover.prevent
+          >
+            <v-icon
+              icon="mdi-plus-circle-outline"
+              size="48"
+              color="primary"
+            />
+            <p class="form-builder__canvas-empty-title">
+              Drop Fields Here
+            </p>
+            <p class="form-builder__canvas-empty-hint">
+              Drag a field type from the palette to start building
+            </p>
+          </div>
+
+          <div
+            v-else
+            class="form-builder__rows"
+          >
+            <div
+              v-show="showDropZones && !isDraggingSoleFieldOfRow(0)"
+              class="form-builder__dropzone form-builder__dropzone--row"
+              @drop.prevent="onDropAboveRow(0)"
+              @dragover.prevent
+              @dragenter.prevent="onZoneEnter"
+              @dragleave="onZoneLeave"
+            >
+              <span class="form-builder__drop-indicator">
+                <span class="form-builder__drop-text">Drop here</span>
+                <span class="form-builder__drop-dot" />
+                <span class="form-builder__drop-dot" />
+                <span class="form-builder__drop-dot" />
+              </span>
+            </div>
+
+            <template
+              v-for="(row, rowIndex) in schemaModel.rows"
+              :key="row.id"
+            >
+              <v-row
+                no-gutters
+                class="form-builder__row"
+              >
+                <v-col
+                  v-for="(column, colIndex) in row.columns"
+                  :key="column.id"
+                  cols="12"
+                  :md="colSpanToCols(column.colSpan)"
+                  class="form-builder__col"
+                >
+                  <div
+                    v-show="
+                      showDropZones
+                        && colIndex === 0
+                        && row.columns.length < 3
+                        && !(dragState?.kind === 'field' && dragState.rowIndex === rowIndex && row.columns.length === 1)
+                    "
+                    class="form-builder__dropzone form-builder__dropzone--col"
+                    @drop.prevent="onDropLeftOfColumn(rowIndex)"
+                    @dragover.prevent
+                    @dragenter.prevent="onZoneEnter"
+                    @dragleave="onZoneLeave"
+                  >
+                    <span class="form-builder__drop-indicator form-builder__drop-indicator--vertical">
+                      <span class="form-builder__drop-dot" />
+                      <span class="form-builder__drop-dot" />
+                      <span class="form-builder__drop-dot" />
+                    </span>
+                  </div>
+
+                  <v-card
+                    class="form-builder__field-card"
+                    :class="{
+                      'is-selected': selectedFieldId === column.field.id,
+                    }"
+                    variant="outlined"
+                    rounded="lg"
+                    @click="selectField(column.field.id)"
+                  >
+                    <div class="form-builder__field-header">
+                      <div
+                        class="form-builder__drag-handle"
+                        title="Drag to reorder"
+                        draggable="true"
+                        @click.stop
+                        @dragstart="(e: DragEvent) => onFieldDragStart(e, rowIndex, colIndex)"
+                        @dragend="onDragEnd"
+                      >
+                        <v-icon
+                          icon="mdi-drag-vertical"
+                          size="20"
+                        />
+                      </div>
+                      <v-chip
+                        :color="paletteColorFor(column.field.type)"
+                        size="small"
+                        variant="tonal"
+                        class="form-builder__field-chip"
+                      >
+                        <v-icon
+                          :icon="paletteIconFor(column.field.type)"
+                          size="14"
+                          class="me-1"
+                        />
+                        {{ paletteLabelFor(column.field.type) }}
+                      </v-chip>
+                      <v-spacer />
+                      <v-btn
+                        icon="mdi-delete"
+                        variant="text"
+                        size="small"
+                        color="error"
+                        title="Remove field"
+                        @click.stop="removeField(rowIndex, colIndex)"
+                      />
+                    </div>
+                    <div class="form-builder__field-preview">
+                      <FormFieldInputInternal
+                        :field="column.field"
+                        :model-value="previewValueFor(column.field)"
+                        :readonly="true"
+                        :preview="true"
+                        density="compact"
+                      />
+                    </div>
+                  </v-card>
+
+                  <div
+                    v-show="
+                      showDropZones
+                        && colIndex === row.columns.length - 1
+                        && row.columns.length < 3
+                        && !(dragState?.kind === 'field' && dragState.rowIndex === rowIndex && row.columns.length === 1)
+                    "
+                    class="form-builder__dropzone form-builder__dropzone--col"
+                    @drop.prevent="onDropRightOfColumn(rowIndex)"
+                    @dragover.prevent
+                    @dragenter.prevent="onZoneEnter"
+                    @dragleave="onZoneLeave"
+                  >
+                    <span class="form-builder__drop-indicator form-builder__drop-indicator--vertical">
+                      <span class="form-builder__drop-dot" />
+                      <span class="form-builder__drop-dot" />
+                      <span class="form-builder__drop-dot" />
+                    </span>
+                  </div>
+                </v-col>
+              </v-row>
+
+              <div
+                v-show="
+                  showDropZones
+                    && !(dragState?.kind === 'field' && dragState.rowIndex === rowIndex && row.columns.length === 1)
+                    && !(dragState?.kind === 'field' && dragState.rowIndex === rowIndex + 1 && schemaModel.rows[rowIndex + 1]?.columns.length === 1)
+                "
+                class="form-builder__dropzone form-builder__dropzone--row"
+                @drop.prevent="onDropAboveRow(rowIndex + 1)"
+                @dragover.prevent
+                @dragenter.prevent="onZoneEnter"
+                @dragleave="onZoneLeave"
+              >
+                <span class="form-builder__drop-indicator">
+                  <span class="form-builder__drop-text">Drop here</span>
+                  <span class="form-builder__drop-dot" />
+                  <span class="form-builder__drop-dot" />
+                  <span class="form-builder__drop-dot" />
+                </span>
+              </div>
+            </template>
+          </div>
+        </v-card>
+      </v-col>
+
+      <!-- PROPERTIES -->
+      <v-col
+        cols="12"
+        md="3"
+        class="form-builder__pane-wrapper"
+      >
+        <v-card
+          variant="outlined"
+          rounded="lg"
+          class="form-builder__pane"
+        >
+          <div class="form-builder__pane-header">
+            <v-icon
+              color="primary"
+              icon="mdi-format-list-bulleted"
+            />
+            <h3>Properties</h3>
+          </div>
+
+          <div
+            v-if="!selectedField"
+            class="form-builder__properties-empty"
+          >
+            <v-icon
+              icon="mdi-cursor-default-click-outline"
+              size="32"
+              color="grey"
+            />
+            <p>Select a field on the canvas to edit its properties.</p>
+          </div>
+
+          <v-form
+            v-else
+            class="form-builder__properties-form"
+          >
+            <v-text-field
+              v-model="selectedField.label"
+              label="Label"
+              placeholder="Operator"
+              variant="outlined"
+              density="comfortable"
+              hide-details="auto"
+            />
+            <v-text-field
+              v-model="selectedField.name"
+              label="Name"
+              placeholder="operator"
+              pattern="^[a-zA-Z_][a-zA-Z0-9_]*$"
+              hint="Letters, numbers, underscore. Cannot start with a number."
+              persistent-hint
+              variant="outlined"
+              density="comfortable"
+            />
+            <v-text-field
+              v-if="selectedField.type !== 'checkbox'"
+              v-model="selectedField.placeholder"
+              label="Placeholder"
+              placeholder="Optional placeholder text"
+              variant="outlined"
+              density="comfortable"
+              hide-details="auto"
+            />
+
+            <v-text-field
+              v-if="selectedField.type === 'number'"
+              v-model="(selectedField as { unit: string }).unit"
+              label="Unit"
+              placeholder="kg, %, m, ..."
+              variant="outlined"
+              density="comfortable"
+              hide-details="auto"
+            />
+
+            <v-textarea
+              v-if="selectedField.type === 'select'"
+              :model-value="optionsText"
+              label="Options (one per line)"
+              placeholder="Red&#10;Green&#10;Blue"
+              variant="outlined"
+              density="comfortable"
+              rows="4"
+              auto-grow
+              hide-details="auto"
+              @update:model-value="onOptionsInput"
+            />
+
+            <template v-if="selectedField.type === 'date'">
+              <div class="form-builder__seg">
+                <span class="form-builder__seg-label">Type</span>
+                <v-btn-toggle
+                  :model-value="(selectedField as { dateType: DateType }).dateType"
+                  mandatory
+                  density="compact"
+                  divided
+                  variant="outlined"
+                  @update:model-value="(v: DateType) => ((selectedField as { dateType: DateType }).dateType = v)"
+                >
+                  <v-btn
+                    value="date"
+                    size="small"
+                  >
+                    Date
+                  </v-btn>
+                  <v-btn
+                    value="datetime"
+                    size="small"
+                  >
+                    Datetime
+                  </v-btn>
+                  <v-btn
+                    value="time"
+                    size="small"
+                  >
+                    Time
+                  </v-btn>
+                </v-btn-toggle>
+              </div>
+
+              <div class="form-builder__seg">
+                <span class="form-builder__seg-label">Mode</span>
+                <v-btn-toggle
+                  :model-value="(selectedField as { dateMode: DateMode }).dateMode"
+                  mandatory
+                  density="compact"
+                  divided
+                  variant="outlined"
+                  @update:model-value="(v: DateMode) => ((selectedField as { dateMode: DateMode }).dateMode = v)"
+                >
+                  <v-btn
+                    value="single"
+                    size="small"
+                  >
+                    Single
+                  </v-btn>
+                  <v-btn
+                    value="range"
+                    size="small"
+                  >
+                    Range
+                  </v-btn>
+                  <v-btn
+                    value="multi"
+                    size="small"
+                  >
+                    Multi
+                  </v-btn>
+                </v-btn-toggle>
+              </div>
+
+              <div class="form-builder__seg">
+                <span class="form-builder__seg-label">Calendar</span>
+                <v-btn-toggle
+                  :model-value="(selectedField as { calendar?: CalendarSystem }).calendar ?? 'gregorian'"
+                  mandatory
+                  density="compact"
+                  divided
+                  variant="outlined"
+                  @update:model-value="(v: CalendarSystem) => ((selectedField as { calendar: CalendarSystem }).calendar = v)"
+                >
+                  <v-btn
+                    value="gregorian"
+                    size="small"
+                  >
+                    Gregorian
+                  </v-btn>
+                  <v-btn
+                    value="jalali"
+                    size="small"
+                  >
+                    Jalali
+                  </v-btn>
+                </v-btn-toggle>
+              </div>
+            </template>
+
+            <v-switch
+              v-model="selectedField.required"
+              label="Required"
+              color="primary"
+              density="compact"
+              hide-details
+            />
+          </v-form>
+        </v-card>
+      </v-col>
+    </v-row>
+
+    <!-- Preview dialog -->
+    <v-dialog
+      v-model="showPreview"
+      max-width="900"
+      scrollable
+      transition="dialog-bottom-transition"
+    >
+      <v-card
+        rounded="lg"
+        class="form-builder__dialog-card"
+      >
+        <v-card-title class="form-builder__dialog-title">
+          <v-icon
+            icon="mdi-eye"
+            color="primary"
+            class="me-2"
+          />
+          Preview · {{ schemaModel.formName || 'Untitled form' }}
+          <v-spacer />
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            aria-label="Close preview"
+            @click="closePreview"
+          />
+        </v-card-title>
+        <v-divider />
+        <v-card-text class="form-builder__dialog-body">
+          <p class="form-builder__dialog-hint">
+            This is an interactive preview — type, select and pick dates to
+            test the form exactly as a respondent would see it.
+          </p>
+          <FormRenderer
+            :schema="schemaModel"
+            hide-title
+            hide-actions
+          />
+        </v-card-text>
+      </v-card>
+    </v-dialog>
+  </div>
+</template>
+
 <style scoped>
 .form-builder {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  color: var(--form-text);
 }
 
-.form-builder-topbar {
+.form-builder__topbar-inner {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
   align-items: center;
-  justify-content: space-between;
   padding: 12px 16px;
-  background: var(--form-canvas-bg);
-  border: 1px solid var(--form-border-strong);
-  border-radius: var(--form-radius-lg);
 }
 
-.form-builder-meta {
-  flex: 1 1 auto;
+.form-builder__name-input {
+  flex: 1 1 240px;
   min-width: 240px;
 }
 
-.form-builder-meta-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.form-builder-meta-label {
-  color: var(--form-label);
-  font-size: 12px;
-}
-
-.form-builder-meta-input {
-  width: 100%;
-  padding: 8px 12px;
-  background: var(--form-input-bg);
-  border: 1px solid var(--form-input-border);
-  color: var(--form-text);
-  border-radius: var(--form-radius);
-  font: inherit;
-  outline: none;
-}
-
-.form-builder-meta-input:focus {
-  border-color: var(--form-input-border-focus);
-  background: var(--form-input-bg-focus);
-  box-shadow: 0 0 0 3px var(--form-focus-outline);
-}
-
-.form-builder-actions {
+.form-builder__topbar-actions {
   display: flex;
   gap: 8px;
 }
 
-.form-builder-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 16px;
-  border: 1px solid var(--form-border);
-  border-radius: var(--form-radius);
-  background: transparent;
-  color: var(--form-text);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease;
+.form-builder__pane-wrapper {
+  padding: 8px;
 }
 
-.form-builder-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.form-builder-btn:hover:not(:disabled) {
-  background: var(--form-card-bg-hover);
-  transform: translateY(-1px);
-}
-
-.form-builder-btn-primary {
-  background: var(--form-success);
-  color: #000;
-}
-
-.form-builder-btn-primary:hover:not(:disabled) {
-  background: var(--form-success-hover);
-  color: #fff;
-}
-
-.form-builder-btn-secondary {
-  background: var(--form-info);
-  color: #000;
-}
-
-.form-builder-btn-secondary:hover:not(:disabled) {
-  background: var(--form-info-hover);
-  color: #fff;
-}
-
-.form-builder-grid {
-  display: grid;
-  grid-template-columns: 260px 1fr 320px;
-  gap: 16px;
-  align-items: stretch;
-}
-
-.form-builder-palette,
-.form-builder-canvas,
-.form-builder-properties {
-  background: var(--form-canvas-bg);
-  border: 1px solid var(--form-border-strong);
-  border-radius: var(--form-radius-lg);
+.form-builder__pane {
   padding: 16px;
   min-height: 480px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  height: 100%;
+  /* DataGenCloud signature panel: a cool-blue wash that fades into the
+     ACTIVE Vuetify surface colour. Using `--v-theme-surface` (not a fixed
+     near-black) keeps the steel-blue character on the dark theme while
+     staying clean on light themes — correct for a published, themeable
+     library. */
+  background: linear-gradient(
+    135.06deg,
+    rgba(83, 149, 207, 0.16) -70%,
+    rgb(var(--v-theme-surface)) 120%
+  ) !important;
+  border: 1px solid rgba(127, 157, 187, 0.75) !important;
 }
 
-.form-builder-palette-header,
-.form-builder-canvas-header,
-.form-builder-properties-header {
+.form-builder__pane::-webkit-scrollbar,
+.form-builder__pane *::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.form-builder__pane *::-webkit-scrollbar-thumb {
+  background: rgba(var(--v-theme-primary), 0.35);
+  border-radius: 4px;
+}
+
+.form-builder__pane-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--form-accent);
 }
 
-.form-builder-palette-header h3,
-.form-builder-canvas-header h3,
-.form-builder-properties-header h3 {
+.form-builder__pane-header h3 {
   margin: 0;
   font-size: 16px;
-  color: var(--form-text);
+  font-weight: 600;
 }
 
-.form-builder-palette-hint {
+.form-builder__pane-hint {
   margin: 0;
-  color: var(--form-text-muted);
+  opacity: 0.65;
   font-size: 12px;
 }
 
-.form-builder-palette-list {
-  list-style: none;
-  margin: 0;
+.form-builder__palette-list {
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  background: transparent;
 }
 
-.form-builder-palette-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  background: var(--form-card-bg);
-  border: 1px solid var(--form-border-soft);
-  border-radius: var(--form-radius);
+.form-builder__palette-item {
+  margin-bottom: 6px;
+  border-radius: 8px;
   cursor: grab;
-  transition: background 0.15s ease, transform 0.15s ease;
+  transition: transform 0.16s ease, background-color 0.16s ease;
 }
 
-.form-builder-palette-item:hover {
-  background: var(--form-card-bg-hover);
-  transform: translateY(-1px);
+.form-builder__palette-item:hover {
+  transform: translateX(2px);
+  background-color: rgba(var(--v-theme-primary), 0.1) !important;
+  border: 1px solid rgba(var(--v-theme-primary), 0.35);
+  box-shadow: 0 2px 4px rgba(var(--v-theme-primary), 0.18);
 }
 
-.form-builder-palette-item:active {
+.form-builder__palette-item:active {
   cursor: grabbing;
 }
 
-.form-builder-palette-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--form-radius-pill);
-  color: #000;
-  flex-shrink: 0;
+.form-builder__canvas {
+  min-height: 480px;
 }
 
-.form-builder-palette-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.form-builder-palette-title {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--form-text);
-}
-
-.form-builder-palette-desc {
-  font-size: 12px;
-  color: var(--form-text-muted);
-}
-
-.form-builder-canvas {
-  min-height: 540px;
-}
-
-.form-builder-canvas-empty {
+.form-builder__canvas-empty {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: var(--form-text-muted);
-  border: 2px dashed var(--form-dropzone-border);
-  background: var(--form-dropzone-bg);
-  border-radius: var(--form-radius-lg);
-  padding: 32px;
+  padding: 48px 24px;
+  border: 2px dashed rgba(var(--v-theme-primary), 0.4);
+  border-radius: 12px;
+  background: rgba(var(--v-theme-primary), 0.05);
   text-align: center;
 }
 
-.form-builder-canvas-empty-title {
-  margin: 0;
-  font-size: 18px;
-  color: var(--form-accent);
+.form-builder__canvas-empty-title {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 600;
 }
 
-.form-builder-canvas-empty-hint {
+.form-builder__canvas-empty-hint {
   margin: 0;
+  opacity: 0.6;
   font-size: 13px;
 }
 
-.form-builder-rows {
+.form-builder__rows {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  flex: 1;
 }
 
-.form-builder-row {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 8px;
+.form-builder__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
 }
 
-.form-builder-col {
+.form-builder__col {
   position: relative;
-  min-width: 0;
+  padding: 6px;
   display: flex;
   align-items: stretch;
-  gap: 4px;
 }
 
-.form-builder-field-card {
-  flex: 1;
-  background: var(--form-card-bg);
-  border: 1px solid var(--form-border-soft);
-  border-radius: var(--form-radius);
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-  min-width: 0;
-}
-
-.form-builder-field-card:hover {
-  border-color: var(--form-input-border-hover);
-}
-
-.form-builder-field-card--selected {
-  border-color: var(--form-accent);
-  background: var(--form-accent-faint);
-  box-shadow: 0 0 0 1px var(--form-accent);
-}
-
-.form-builder-field-card-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.form-builder-field-drag {
-  background: transparent;
-  border: none;
-  color: var(--form-text-muted);
-  padding: 4px;
-  cursor: grab;
-  border-radius: var(--form-radius);
-  display: inline-flex;
-}
-
-.form-builder-field-drag:active {
-  cursor: grabbing;
-}
-
-.form-builder-field-drag:hover {
-  color: var(--form-text);
-  background: var(--form-card-bg-hover);
-}
-
-.form-builder-field-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #000;
-  padding: 3px 10px;
-  border-radius: var(--form-radius-pill);
-}
-
-.form-builder-field-delete {
-  margin-left: auto;
-  background: transparent;
-  border: none;
-  color: var(--form-danger);
-  padding: 4px;
-  cursor: pointer;
-  border-radius: var(--form-radius);
-  display: inline-flex;
-}
-
-.form-builder-field-delete:hover {
-  background: var(--form-danger-soft);
-}
-
-.form-builder-field-preview {
-  pointer-events: none;
-  opacity: 0.95;
-}
-
-.form-builder-dropzone {
+.form-builder__dropzone {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  color: var(--form-accent);
-  background: var(--form-dropzone-bg);
-  border: 2px dashed var(--form-dropzone-border);
-  border-radius: var(--form-radius);
-  transition: background 0.15s ease, border-color 0.15s ease;
-  user-select: none;
+  overflow: hidden;
+  opacity: 0.85;
+  background: rgba(var(--v-theme-primary), 0.08);
+  border: 1px dashed rgba(var(--v-theme-primary), 0.5);
+  border-radius: 8px;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-.form-builder-dropzone-row {
-  height: 22px;
+.form-builder__dropzone--row {
+  height: 30px;
   margin: 2px 0;
 }
 
-.form-builder-dropzone-col {
-  width: 30px;
+.form-builder__dropzone--col {
+  flex: 0 0 30px;
   align-self: stretch;
-  writing-mode: vertical-rl;
+  margin: 0 4px;
 }
 
-.form-builder-dropzone.is-active {
-  background: var(--form-dropzone-bg-hover);
-  border-color: var(--form-dropzone-border-hover);
+/* DataGenCloud-style drop indicator: a label (rows only) plus three
+   staggered pulsing dots. Text is small + ellipsised so it never crops;
+   the narrow vertical column zones show dots only. */
+.form-builder__drop-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  pointer-events: none;
 }
 
-/* property panel */
-.form-builder-properties-empty {
-  color: var(--form-text-muted);
+.form-builder__drop-indicator--vertical {
+  flex-direction: column;
+  gap: 5px;
+}
+
+.form-builder__drop-text {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgb(var(--v-theme-primary));
+}
+
+.form-builder__drop-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-primary));
+  animation: form-builder-dot-pulse 1.5s ease-in-out infinite;
+}
+
+.form-builder__drop-dot + .form-builder__drop-dot {
+  animation-delay: 0.2s;
+}
+
+.form-builder__drop-dot + .form-builder__drop-dot + .form-builder__drop-dot {
+  animation-delay: 0.4s;
+}
+
+@keyframes form-builder-dot-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+}
+
+.form-builder__dropzone.is-active {
+  background: linear-gradient(
+    135deg,
+    rgba(var(--v-theme-primary), 0.3),
+    rgba(83, 149, 207, 0.28)
+  );
+  border-color: rgb(var(--v-theme-primary));
+  transform: scale(1.02);
+  box-shadow: 0 0 15px rgba(var(--v-theme-primary), 0.4);
+}
+
+.form-builder__field-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  border: 2px solid rgba(127, 157, 187, 0.55);
+  background: linear-gradient(
+    135.06deg,
+    rgba(83, 149, 207, 0.1) -70%,
+    rgb(var(--v-theme-surface)) 125%
+  ) !important;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.form-builder__field-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 20px rgba(var(--v-theme-primary), 0.22);
+  border-color: rgba(var(--v-theme-primary), 0.55);
+}
+
+.form-builder__field-card.is-selected {
+  border-color: rgb(var(--v-theme-primary)) !important;
+  background: linear-gradient(
+    135.06deg,
+    rgba(var(--v-theme-primary), 0.16) -70%,
+    rgb(var(--v-theme-surface)) 125%
+  ) !important;
+  box-shadow: 0 0 0 2px rgba(var(--v-theme-primary), 0.35);
+}
+
+.form-builder__field-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+}
+
+/* A plain draggable <div> handle. A Vuetify <v-btn> here is a <button>
+   whose ripple/overlay spans swallow the native HTML5 dragstart, so
+   only the first card would (intermittently) drag. */
+.form-builder__drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  padding: 2px;
+  border-radius: 6px;
+  opacity: 0.7;
+  transition: opacity 0.16s ease, background-color 0.16s ease;
+  touch-action: none;
+}
+
+.form-builder__drag-handle:hover {
+  opacity: 1;
+  background-color: rgba(var(--v-theme-primary), 0.14);
+}
+
+.form-builder__drag-handle:active {
+  cursor: grabbing;
+}
+
+.form-builder__field-chip {
+  text-transform: capitalize;
+}
+
+.form-builder__field-preview {
+  padding: 10px 12px 14px;
+}
+
+.form-builder__properties-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 16px;
+  opacity: 0.65;
+  text-align: center;
+}
+
+.form-builder__properties-empty p {
+  margin: 0;
   font-size: 13px;
 }
 
-.form-builder-properties-form {
+.form-builder__properties-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.form-builder-prop {
+.form-builder__seg {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.form-builder-prop-label {
-  font-size: 12px;
-  color: var(--form-label);
-}
-
-.form-builder-prop-input {
-  padding: 8px 10px;
-  background: var(--form-input-bg);
-  border: 1px solid var(--form-input-border);
-  color: var(--form-text);
-  border-radius: var(--form-radius);
-  font: inherit;
-  outline: none;
-}
-
-.form-builder-prop-input:focus {
-  border-color: var(--form-input-border-focus);
-  background: var(--form-input-bg-focus);
-}
-
-.form-builder-prop-textarea {
-  resize: vertical;
-  min-height: 96px;
-}
-
-.form-builder-prop-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.form-builder-prop-checkbox {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.form-builder-prop-checkbox-input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--form-accent);
-}
-
-.form-builder-prop-hint {
+.form-builder__seg-label {
   font-size: 11px;
-  color: var(--form-text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.6;
 }
 
-/* preview overlay */
-.form-builder-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--form-overlay-bg);
+.form-builder__dialog-title {
   display: flex;
   align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 16px;
-}
-
-.form-builder-overlay-card {
-  width: 100%;
-  max-width: 720px;
-  max-height: 90vh;
-  background: var(--form-bg-gradient);
-  border: 1px solid var(--form-border);
-  border-radius: var(--form-radius-lg);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.form-builder-overlay-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--form-divider);
-}
-
-.form-builder-overlay-header h3 {
-  margin: 0;
+  gap: 4px;
   font-size: 16px;
+  font-weight: 600;
 }
 
-.form-builder-overlay-body {
-  padding: 20px;
+/* Cap the preview dialog to the viewport. Combined with the v-dialog
+   `scrollable` prop this makes the body (not the whole dialog) scroll,
+   so a long form / an auto-growing textarea can never push the dialog
+   past the screen. */
+.form-builder__dialog-card {
+  max-height: 88vh;
+}
+
+.form-builder__dialog-body {
+  padding: 20px 24px 24px;
   overflow-y: auto;
 }
 
-.form-builder-icon-btn {
-  background: transparent;
-  border: none;
-  color: var(--form-text);
-  cursor: pointer;
-  padding: 6px;
-  border-radius: var(--form-radius);
-  display: inline-flex;
-}
-
-.form-builder-icon-btn:hover {
-  background: var(--form-card-bg-hover);
-}
-
-@media (max-width: 1024px) {
-  .form-builder-grid {
-    grid-template-columns: 1fr;
-  }
+.form-builder__dialog-hint {
+  margin: 0 0 16px;
+  font-size: 12px;
+  opacity: 0.6;
 }
 </style>

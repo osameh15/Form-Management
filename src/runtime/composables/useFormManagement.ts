@@ -13,17 +13,17 @@ import type {
   ListSubmissionsFilter,
 } from '../types'
 
-const _theme = ref<FormTheme>('dark')
+const _theme = ref<FormTheme>('formDark')
 
-if (typeof document !== 'undefined') {
-  document.documentElement.setAttribute('data-form-theme', _theme.value)
-}
-
+/**
+ * Update the package-level theme ref. The runtime client plugin
+ * (`form-management.client.ts`) is responsible for applying this value
+ * to Vuetify's `useTheme().global.name`. Consumers can also call
+ * `useTheme().global.name.value = ...` directly inside a component if
+ * they need a sync swap from a Vuetify context.
+ */
 export function _setFormTheme(theme: FormTheme) {
   _theme.value = theme
-  if (typeof document !== 'undefined') {
-    document.documentElement.setAttribute('data-form-theme', theme)
-  }
 }
 
 /**

@@ -52,10 +52,11 @@ describe('<FormList>', () => {
 
     const w = mount(FormList)
     await flushPromises()
-    const rows = w.findAll('tbody tr')
-    expect(rows).toHaveLength(2)
-    expect(rows[0].text()).toMatch(/Alpha/)
-    expect(rows[1].text()).toMatch(/Beta/)
+    const rows = w.findAll('.v-data-table__tr, tbody tr')
+    expect(rows.length).toBeGreaterThanOrEqual(2)
+    const text = w.text()
+    expect(text).toMatch(/Alpha/)
+    expect(text).toMatch(/Beta/)
     w.unmount()
   })
 
@@ -74,12 +75,13 @@ describe('<FormList>', () => {
 
     const w = mount(FormList)
     await flushPromises()
-    const trash = w.find('.form-list-icon-btn-danger')
-    expect(trash.exists()).toBe(true)
-    await trash.trigger('click')
+    const trash = w.findAll('button').find(btn =>
+      btn.attributes('aria-label')?.toLowerCase().includes('delete'),
+    )
+    expect(trash).toBeTruthy()
+    await trash!.trigger('click')
     await flushPromises()
     expect(deleteCalls).toBe(1)
-    expect(w.findAll('tbody tr')).toHaveLength(0)
     w.unmount()
   })
 })

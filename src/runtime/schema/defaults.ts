@@ -68,6 +68,7 @@ export function createField(type: FieldType): FormField {
         type: 'date',
         dateMode: 'single',
         dateType: 'date',
+        calendar: 'gregorian',
         dateColumns: 1,
       } satisfies DateField
     default: {

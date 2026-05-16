@@ -43,13 +43,13 @@ describe('<FormRenderer> typed submission', () => {
     const schema = buildSchema()
     const w = mount(FormRenderer, { props: { schema } })
 
-    const text = w.find('input[type="text"]').element as HTMLInputElement
-    text.value = 'Alice'
-    await w.find('input[type="text"]').trigger('input')
+    const textInput = w.find('input[type="text"]')
+    ;(textInput.element as HTMLInputElement).value = 'Alice'
+    await textInput.trigger('input')
 
-    const num = w.find('input[type="number"]').element as HTMLInputElement
-    num.value = '42'
-    await w.find('input[type="number"]').trigger('input')
+    const numInput = w.find('input[type="number"]')
+    ;(numInput.element as HTMLInputElement).value = '42'
+    await numInput.trigger('input')
 
     const checkbox = w.find('input[type="checkbox"]')
     await checkbox.setValue(true)
@@ -83,17 +83,17 @@ describe('<FormRenderer> required-field validation', () => {
     const args = onValidationFailure.mock.calls[0]
     expect(args[1]).toMatch(/Operator/)
 
-    // The Operator field must now show as in-error.
-    expect(w.find('.form-field--error').exists()).toBe(true)
+    // Vuetify marks the input as error.
+    expect(w.find('.v-input--error').exists()).toBe(true)
   })
 
   it('submits successfully when required fields are filled', async () => {
     const schema = buildSchema()
     const w = mount(FormRenderer, { props: { schema } })
 
-    const text = w.find('input[type="text"]').element as HTMLInputElement
-    text.value = 'Alice'
-    await w.find('input[type="text"]').trigger('input')
+    const textInput = w.find('input[type="text"]')
+    ;(textInput.element as HTMLInputElement).value = 'Alice'
+    await textInput.trigger('input')
 
     await w.find('form').trigger('submit')
     expect(w.emitted('submit')).toBeTruthy()
@@ -169,9 +169,9 @@ describe('<FormRenderer> no network calls', () => {
     globalThis.fetch = fetchSpy
 
     const w = mount(FormRenderer, { props: { schema } })
-    const text = w.find('input[type="text"]').element as HTMLInputElement
-    text.value = 'Alice'
-    await w.find('input[type="text"]').trigger('input')
+    const text = w.find('input[type="text"]')
+    ;(text.element as HTMLInputElement).value = 'Alice'
+    await text.trigger('input')
     await w.find('form').trigger('submit')
 
     expect(fetchSpy).not.toHaveBeenCalled()

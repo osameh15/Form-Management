@@ -29,6 +29,7 @@ const route = useRoute()
 const router = useRouter()
 const fm = useFormManagement()
 const { createSchema } = useFormSchema()
+const toast = useToast()
 
 const schema = ref<FormSchema>(createSchema({ formName: '' }))
 const isSaving = ref(false)
@@ -47,6 +48,10 @@ onMounted(async () => {
 })
 
 async function handleSave(s: FormSchema) {
+  // Validation failures inside <FormBuilder> are routed through
+  // nuxt-form-management's notify hook, which this playground wires to
+  // the toast library — so an invalid save already shows a warning toast
+  // and never reaches here.
   isSaving.value = true
   try {
     await fm.saveForm(s)
@@ -55,6 +60,10 @@ async function handleSave(s: FormSchema) {
     if (!route.query.edit) {
       void router.replace({ query: { edit: s.formId } })
     }
+    toast.success('Form saved', `"${s.formName}" was saved to localStorage.`)
+  }
+  catch (e) {
+    toast.error('Save failed', e instanceof Error ? e.message : String(e))
   }
   finally {
     isSaving.value = false

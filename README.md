@@ -2,52 +2,104 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-A zero-dependency drag-and-drop **form builder** and **form renderer**
-module for **Nuxt 3 and Nuxt 4** — no Vuetify, no MDI, no third-party CSS
-framework, no drag-and-drop library. Companion to
+A **Vuetify-powered** drag-and-drop **form builder** and **form renderer**
+module for **Nuxt 3 and Nuxt 4** — with a built-in **Jalali + Gregorian**
+date picker, custom progress indicator, and full pixel-parity with the
+DataGenCloud Forms feature it was extracted from. Companion to
 [`nuxt-toast-notification`](https://github.com/osameh15/toast-notifications),
 [`nuxt-confirm-dialog`](https://github.com/osameh15/confirm-dialogs),
 and [`nuxt-input-dialog`](https://github.com/osameh15/input-dialogs).
 
-- **Three components**: `<FormBuilder>`, `<FormRenderer>`, `<FormPreview>`
-  (+ optional `<FormList>` and `<FormLoader>`)
+- **Three core components**: `<FormBuilder>`, `<FormRenderer>`, `<FormPreview>`
+- **Plus**: `<FormList>`, `<FormLoader>`, `<FormDatePicker>`, `<FormProgress>`
 - **Schema-first**: a versioned plain-JSON schema you can store anywhere
 - **Storage-agnostic**: events return JSON; an optional
   `FormStorageAdapter` interface powers the list/loader helpers
-- **Visually consistent** with the sibling packages — same radial-gradient
-  + cyan-accent dark theme, same Shabnam (Persian) + Inter (Latin)
-  typography, same `--form-*` CSS variable theming
-- **No icon font, no UI framework**: ~20 inline SVG icons, native HTML
-  inputs, native HTML5 drag-and-drop
+- **Vuetify 3 throughout**: dialogs, data tables, buttons, animations,
+  focus management — all from the Vuetify library, no hand-rolled CSS
+  framework
+- **Jalali + Gregorian**: built-in `<FormDatePicker>` switches calendars
+  on the fly, with no third-party picker dependency
 - **TypeScript-first**: every public type is exported
 
 ## Status
 
-`v0.1.0` — initial scaffold complete. Schema, builder, renderer, preview,
-list, loader, integrations all functional. 77 unit tests passing. Not
-yet published to npm — install via the GitHub repo.
+`v1.0.0` — first stable release. Full DataGenCloud Forms parity on
+Vuetify 3.9: drag-and-drop builder with auto-generated field names, an
+**interactive** preview, Jalali + Gregorian `<FormDatePicker>`,
+`<FormProgress>`, list/loader with confirm-guarded delete, and optional
+toast / confirm-dialog integration. 120 unit tests passing.
+
+> **Migrating from v0.x?** The persisted JSON schema is 100%
+> compatible — only the runtime requirements changed (Vuetify 3.9 +
+> Vue 3.5 + MDI). See the [`CHANGELOG`](./CHANGELOG.md).
 
 ---
 
-## Installation
+## Requirements
+
+### Peer dependencies
+
+| Peer | Range | Required |
+|---|---|---|
+| `vue` | `^3.5.0` | yes |
+| `vuetify` | `^3.9.0` | yes (3.9+ — earlier 3.x white-screens under Nuxt 4 / unhead v2) |
+| `@mdi/font` | `^7.4.0` | yes (icon set) |
+| `nuxt-toast-notification` | `^1.1.0` | optional (notify integration) |
+| `nuxt-confirm-dialog` | `^1.1.0` | optional (confirm integration) |
 
 ```bash
-# pnpm / npm / yarn
-npm install github:osameh15/Form-Management
-# or with a tag once tagged:
-# npm install github:osameh15/Form-Management#v0.1.0
+npm install nuxt-form-management vuetify @mdi/font
+npm install -D vite-plugin-vuetify sass
+# optional integrations:
+npm install nuxt-toast-notification nuxt-confirm-dialog
 ```
 
+### Setup
+
+`nuxt.config.ts` — register `vite-plugin-vuetify`, transpile Vuetify,
+and load the stylesheets via the `css:` array (importing
+`vuetify/styles` from inside a CSS file does **not** resolve reliably
+under Vite — use the array):
+
 ```ts
-// nuxt.config.ts
+import vuetify from 'vite-plugin-vuetify'
+
 export default defineNuxtConfig({
   modules: ['nuxt-form-management'],
+  css: ['vuetify/styles', '@mdi/font/css/materialdesignicons.css'],
+  build: { transpile: ['vuetify'] },
+  vite: {
+    ssr: { noExternal: ['vuetify'] },
+    plugins: [vuetify({ autoImport: true })],
+  },
 })
 ```
 
-That's it — five components are auto-registered (`<FormBuilder>`,
-`<FormPreview>`, `<FormRenderer>`, `<FormList>`, `<FormLoader>`) and two
-composables are auto-imported (`useFormSchema()`, `useFormManagement()`).
+Register Vuetify with a **universal** plugin (not `.client` — `<v-app>`
+renders during SSR and a client-only plugin throws a Vuetify injection
+error):
+
+```ts
+// plugins/vuetify.ts   ← universal, NOT vuetify.client.ts
+import { createVuetify } from 'vuetify'
+import * as components from 'vuetify/components'
+import * as directives from 'vuetify/directives'
+import { aliases, mdi } from 'vuetify/iconsets/mdi'
+
+export default defineNuxtPlugin((nuxtApp) => {
+  nuxtApp.vueApp.use(createVuetify({
+    ssr: true,
+    components,
+    directives,
+    icons: { defaultSet: 'mdi', aliases, sets: { mdi } },
+    theme: { defaultTheme: 'formDark', themes: { formDark: { dark: true } } },
+  }))
+})
+```
+
+> Wrap your app in `<v-app>` (e.g. in `app.vue`) so Vuetify's theme
+> CSS variables are available to the components.
 
 ## Quick start — designing a form
 
@@ -95,6 +147,26 @@ function onSubmit(values: FormValues) {
 <FormPreview :schema="schema" :submission="{ values: { operator: 'Alice' } }" />
 ```
 
+## Standalone date picker
+
+`<FormDatePicker>` is also usable on its own anywhere in your app:
+
+```vue
+<script setup lang="ts">
+const date = ref('2024-03-20')
+</script>
+
+<template>
+  <FormDatePicker
+    v-model="date"
+    calendar="jalali"
+    date-mode="single"
+    label="Choose a date"
+  />
+  <!-- date is always Gregorian ISO-8601, regardless of the calendar view -->
+</template>
+```
+
 ---
 
 ## Module options
@@ -102,10 +174,8 @@ function onSubmit(values: FormValues) {
 ```ts
 formManagement: {
   prefix: 'Form',          // <FormBuilder>, <FormRenderer>, ... — change to 'My' → <MyBuilder> etc.
-  theme: 'dark',           // 'dark' | 'light'
-  autoMount: true,         // mount the theme plugin on the client (no global UI is rendered)
-  loadShabnamFont: true,   // bundled Persian font, unicode-range gated
-  loadInterFont: true,     // Inter from Google Fonts via <link>
+  theme: 'formDark',       // Name of a Vuetify theme registered in createVuetify()
+  iconSet: 'mdi',          // Default icon set; pass 'mdi-svg' / 'fa' etc. if you use a different Vuetify icon set
 }
 ```
 
@@ -155,15 +225,20 @@ export default defineNuxtPlugin(() => {
 })
 ```
 
-After this, `<FormList>` and `<FormLoader>` work out of the box, plus
-`useFormManagement()` exposes thin wrappers (`listForms`, `loadForm`,
-`saveForm`, `deleteForm`, `listSubmissions`, `loadSubmission`,
-`saveSubmission`, `deleteSubmission`) you can call from your own pages.
-
 ## Sibling-package integration
 
-If you also use `nuxt-toast-notification` or `nuxt-confirm-dialog`, wire
-them into the form components in the same plugin:
+`nuxt-toast-notification` and `nuxt-confirm-dialog` are **optional peer
+dependencies**. Install them, add both to `modules`, then bridge them to
+this package's notify / confirm hooks in one client plugin:
+
+```ts
+// nuxt.config.ts
+modules: [
+  'nuxt-form-management',
+  'nuxt-toast-notification',
+  'nuxt-confirm-dialog',
+]
+```
 
 ```ts
 // plugins/form-management.client.ts
@@ -171,23 +246,30 @@ export default defineNuxtPlugin(() => {
   const fm = useFormManagement()
   fm.registerAdapter(adapter)
 
-  const toast = useToast()                // from nuxt-toast-notification
-  fm.registerNotify((level, title, msg) => toast[level](title, msg))
+  // useToast() / useConfirmDialog() are auto-imported by the two modules
+  const toast = useToast()
+  const dialog = useConfirmDialog()
 
-  const confirm = useConfirmDialog()      // from nuxt-confirm-dialog
-  fm.registerConfirm(opts => confirm.show({
-    type: opts.type === 'danger' ? 'error' : opts.type ?? 'info',
-    title: opts.title,
-    message: opts.message,
-    buttons: [
-      { label: opts.cancelLabel ?? 'Cancel', action: 'cancel', variant: 'outline' },
-      { label: opts.confirmLabel ?? 'Confirm', action: 'confirm', variant: opts.type === 'danger' ? 'danger' : 'primary' },
-    ],
-  }).then(action => action === 'confirm'))
+  fm.registerNotify((level, title, message) => {
+    toast[level](title, message ?? '')
+  })
+
+  fm.registerConfirm(async (opts) => {
+    const action = await dialog.show({
+      type: opts.type === 'danger' ? 'error' : (opts.type ?? 'warning'),
+      title: opts.title,
+      message: opts.message ?? '',
+      confirmText: opts.confirmLabel,
+      cancelText: opts.cancelLabel,
+    })
+    return action === 'confirm'
+  })
 })
 ```
 
-Without these, the components fall back to `console.warn` for notify and
+With this wired, the builder's save validation, `<FormList>` /
+submission deletes etc. surface as toasts and confirm dialogs. Without
+it, the components fall back to `console.warn` for notify and
 always-`true` for confirm.
 
 ---
@@ -222,10 +304,14 @@ interface FormSchema {
 | `select` | same + `options: string[]` | |
 | `checkbox` | same | |
 | `textarea` | same | |
-| `date` | same + `dateMode, dateType` | `dateColumns`, `placeholder` |
+| `date` | same + `dateMode, dateType` | `calendar` ('gregorian' \| 'jalali'), `dateColumns`, `placeholder` |
 
 `name` MUST match `/^[a-zA-Z_][a-zA-Z0-9_]*$/` and be unique within a
 form. Renderers use `name` as the submission's key.
+
+Date values in submissions are always **Gregorian ISO-8601** strings
+(`YYYY-MM-DD`) regardless of which calendar the user picks dates in.
+This keeps the persisted schema deterministic.
 
 ### Forward compatibility
 
@@ -249,13 +335,6 @@ const parsed = parseLegacy(
   'rowIndex:0, colIndex:0, colSpan:6, label:Operator, options:[A,B,C]',
   'select',
 )
-// → { position: { rowIndex: 0, colIndex: 0, colSpan: 6 },
-//     label: 'Operator', options: ['A', 'B', 'C'], ... }
-
-const text = serializeLegacy({
-  field: mySelectField,
-  position: { rowIndex: 0, colIndex: 0, colSpan: 6 },
-})
 ```
 
 The canonical schema is JSON. Use these only when interfacing with a
@@ -278,22 +357,29 @@ legacy column.
 |---|---|---|
 | `update:schema` | `FormSchema` | Any internal change (v-model). |
 | `save` | `FormSchema` | Save button clicked + schema is valid. |
-| `preview` | `FormSchema` | Preview overlay opened. |
+| `preview` | `FormSchema` | Preview dialog opened. |
+
+Dropping a field auto-generates its `name` as `<type>_<counter>`
+(e.g. `text_1`, `select_2`) — unique across the form; the `label` is
+left blank for the designer to fill (and is required to save). The
+built-in Preview is **interactive** — you can type, select and pick
+dates to test the form exactly as a respondent would.
 
 | Slot | Scope props | Description |
 |---|---|---|
-| `filters` | `{ schema, update }` | Inject custom metadata fields (e.g. complex/plant selectors) above the canvas. |
+| `filters` | `{ schema, update }` | Inject custom metadata fields above the canvas. |
 
 ### `<FormRenderer>`
 
 | Prop | Type | Description |
 |---|---|---|
 | `schema` | `FormSchema \| null` | The form to render. |
-| `initialSubmission` | `FormSubmission \| FormValues \| null` | Pre-fills inputs (1/0 → boolean for checkboxes). |
+| `initialSubmission` | `FormSubmission \| FormValues \| null` | Pre-fills inputs. |
 | `readonly` | `boolean` | Lock all inputs and hide Submit. |
 | `hideActions` | `boolean` | Hide bundled Submit; render your own via the `actions` slot. |
 | `submitLabel` | `string` | Override the Submit button label. |
 | `hideTitle` | `boolean` | Don't render `formName` as a heading. |
+| `density` | `'comfortable' \| 'default' \| 'compact'` | Forwarded to every Vuetify input. |
 | `onValidationFailure` | `(title, message, errors) => void` | Falls back to `notify` if not provided. |
 
 | Event | Payload | When |
@@ -305,7 +391,7 @@ legacy column.
 | Slot | Scope props | Description |
 |---|---|---|
 | `actions` | `{ submit, reset, isSubmitting }` | Replace the bundled Submit button. |
-| `date-field` | `{ field, modelValue, onUpdate, readonly, hasError }` | Replace the native date input with your own component. |
+| `date-field` | `{ field, modelValue, onUpdate, readonly, hasError }` | Replace the built-in date picker. |
 | `empty` | — | Shown when `schema` has no fields. |
 
 ### `<FormPreview>`
@@ -316,36 +402,75 @@ props, no events, all inputs disabled / readonly. Same `date-field` and
 
 ### `<FormList>`
 
-Renders a small data-table of forms returned by the registered adapter.
-Emits `@edit @load @delete`. Shows the `no-adapter` slot if no adapter
-is registered.
+Renders a Vuetify `v-data-table` of forms returned by the registered
+adapter. Emits `@edit`, `@load`, `@delete`. Shows a `no-adapter` empty
+state when no adapter is registered. Loading state uses
+`v-skeleton-loader` rows.
 
 ### `<FormLoader>`
 
 A "pick one of my saved forms" widget. `filters` slot lets you inject
-custom criteria (e.g. complex/plant) that are forwarded to
-`adapter.listForms()`.
+custom criteria forwarded to `adapter.listForms()`. Loading state uses
+`<FormProgress>`.
+
+### `<FormDatePicker>`
+
+Self-contained Jalali + Gregorian date picker built on Vuetify.
+
+| Prop | Type | Default |
+|---|---|---|
+| `modelValue` | `string \| string[] \| null` | `null` |
+| `calendar` | `'gregorian' \| 'jalali'` | `'gregorian'` |
+| `dateType` | `'date' \| 'datetime' \| 'time'` | `'date'` |
+| `dateMode` | `'single' \| 'range' \| 'multi'` | `'single'` |
+| `label`, `placeholder` | `string` | `''` |
+| `readonly`, `required`, `error` | `boolean` | `false` |
+| `errorMessages` | `string \| string[]` | `[]` |
+| `density` | `'comfortable' \| 'default' \| 'compact'` | `'comfortable'` |
+
+| Event | Payload |
+|---|---|
+| `update:modelValue` | `string \| string[] \| null` (Gregorian ISO-8601) |
+
+### `<FormProgress>`
+
+Custom modern progress indicator (`v-progress-circular` + scoped
+gradient + glow pulse). Use it directly for any loading state in your
+app that should match the package's look.
+
+| Prop | Type | Default |
+|---|---|---|
+| `size` | `number` | `56` |
+| `width` | `number` | `4` |
+| `color` | `string` | `'primary'` |
+| `label` | `string` | `''` |
 
 ---
 
-## Theme variables
+## Theme
 
-All colors and surfaces use CSS variables under the `--form-*`
-namespace, so you can override them in your own CSS:
+`<FormBuilder>` and friends consume Vuetify's theme via `useTheme()`.
+Define your themes in `createVuetify({ theme: { themes: { ... } } })`
+and pass the theme name to the module options:
 
-```css
-:root {
-  --form-bg-gradient: linear-gradient(180deg, #0d0f11, #1a1d22);
-  --form-accent: #00ffff;
-  --form-success: #30e0a1;
-  --form-danger: #dc143c;
-  /* ... see src/runtime/assets/styles/form-theme.css for the full list */
+```ts
+formManagement: {
+  theme: 'myDarkTheme',
 }
 ```
 
-Toggle `data-form-theme="light"` or `data-form-theme="dark"` on `<html>`
-to switch the bundled palettes (or call
-`useFormManagement().setTheme('light')`).
+A few scoped CSS variables (drop-zone animations, hover-lift shadows)
+also read from `--v-theme-primary`, so they track your accent color
+automatically.
+
+### Persian font (opt-in)
+
+If your app uses Persian script, import the bundled Shabnam font:
+
+```ts
+// nuxt.config.ts
+css: ['nuxt-form-management/fonts/shabnam.css']
+```
 
 ---
 

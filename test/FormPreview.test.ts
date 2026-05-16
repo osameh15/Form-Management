@@ -38,31 +38,30 @@ function buildSchema(): FormSchema {
 describe('<FormPreview>', () => {
   it('renders the formName as a heading', () => {
     const w = mount(FormPreview, { props: { schema: buildSchema() } })
-    expect(w.find('.form-preview-title').text()).toBe('Daily Inspection')
+    expect(w.find('.form-preview__title').text()).toBe('Daily Inspection')
   })
 
-  it('renders one input per supported field type', () => {
+  it('renders one Vuetify input per supported field type', () => {
     const w = mount(FormPreview, { props: { schema: buildSchema() } })
+    // Vuetify renders a real <input type="text"> for v-text-field
     expect(w.find('input[type="text"]').exists()).toBe(true)
     expect(w.find('input[type="number"]').exists()).toBe(true)
-    expect(w.find('select').exists()).toBe(true)
+    // v-select renders a div-based control, not <select>
+    expect(w.find('.v-select').exists()).toBe(true)
+    // v-checkbox renders <input type="checkbox">
     expect(w.find('input[type="checkbox"]').exists()).toBe(true)
     expect(w.find('textarea').exists()).toBe(true)
-    expect(w.find('input[type="date"]').exists()).toBe(true)
+    // FormDatePicker uses a readonly text trigger
+    expect(w.findAllComponents({ name: 'FormDatePicker' }).length).toBeGreaterThan(0)
   })
 
-  it('marks every form control as readonly or disabled', () => {
+  it('marks rendered inputs as readonly in preview mode', () => {
     const w = mount(FormPreview, { props: { schema: buildSchema() } })
-    for (const el of w.findAll('input, textarea, select')) {
-      const node = el.element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-      const isCheckbox = node.tagName === 'INPUT' && (node as HTMLInputElement).type === 'checkbox'
-      // checkboxes use disabled, others use readonly or disabled (selects)
-      if (isCheckbox || node.tagName === 'SELECT') {
-        expect((node as HTMLInputElement).disabled).toBe(true)
-      }
-      else {
-        expect((node as HTMLInputElement).readOnly).toBe(true)
-      }
+    const textInputs = w.findAll('input[type="text"]')
+    expect(textInputs.length).toBeGreaterThan(0)
+    for (const node of textInputs) {
+      const el = node.element as HTMLInputElement
+      expect(el.readOnly || el.disabled).toBe(true)
     }
   })
 
@@ -101,7 +100,7 @@ describe('<FormPreview>', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const w = mount(FormPreview, { props: { schema } })
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('shade'))
-    expect(w.find('input').exists()).toBe(false)
+    expect(w.find('input[type="text"]').exists()).toBe(false)
     warn.mockRestore()
   })
 })

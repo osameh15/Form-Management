@@ -56,25 +56,28 @@ export function pruneEmptyRows(rows: FormRow[]): FormRow[] {
 }
 
 /**
- * Auto-generate a camelCase field name from a label. Strips diacritics
- * and non-alphanumeric chars, lowercases the first word, then capitalizes
- * the first letter of every subsequent word.
+ * Auto-generate a unique field `name` (the parameter key) as
+ * `<type>_<counter>` — e.g. `text_1`, `number_2`, `select_1`. Scans
+ * every existing field name across all rows and bumps the counter until
+ * the candidate is free. This mirrors the original DataGenCloud builder:
+ * the name is derived from the field *type*, NOT a slug of the label,
+ * and the label is left for the designer to fill in.
  */
-export function camelCaseFromLabel(label: string): string {
-  if (!label) return ''
-  const cleaned = label
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-zA-Z0-9 ]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-  if (!cleaned.length) return ''
-  return cleaned
-    .map((word, i) => {
-      if (i === 0) return word.charAt(0).toLowerCase() + word.slice(1)
-      return word.charAt(0).toUpperCase() + word.slice(1)
-    })
-    .join('')
+export function generateUniqueFieldName(type: FieldType, rows: FormRow[]): string {
+  const existing = new Set<string>()
+  for (const row of rows) {
+    for (const col of row.columns) {
+      const n = col.field?.name
+      if (n) existing.add(n)
+    }
+  }
+  let counter = 1
+  let candidate = `${type}_${counter}`
+  while (existing.has(candidate)) {
+    counter += 1
+    candidate = `${type}_${counter}`
+  }
+  return candidate
 }
 
 /** Reverse-find the (row, column) indices for a given field id. */

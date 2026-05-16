@@ -1,80 +1,3 @@
-<template>
-  <form
-    class="form-renderer"
-    novalidate
-    @submit.prevent="onSubmit"
-  >
-    <h2
-      v-if="!hideTitle && schema?.formName"
-      class="form-renderer-title"
-    >
-      {{ schema.formName }}
-    </h2>
-
-    <div
-      v-if="!visibleRows.length"
-      class="form-renderer-empty"
-    >
-      <slot name="empty">
-        <p>This form has no fields yet.</p>
-      </slot>
-    </div>
-
-    <div
-      v-for="row in visibleRows"
-      :key="row.id"
-      class="form-renderer-row"
-    >
-      <div
-        v-for="column in row.columns"
-        :key="column.id"
-        class="form-renderer-col"
-        :style="{ gridColumn: `span ${clampColSpan(column.colSpan)}` }"
-      >
-        <slot
-          v-if="column.field.type === 'date' && hasDateSlot"
-          name="date-field"
-          :field="column.field"
-          :model-value="values[column.field.name]"
-          :on-update="(v: unknown) => onFieldUpdate(column.field, v)"
-          :readonly="readonly"
-          :has-error="!!fieldErrors[column.field.name]"
-        />
-        <FormFieldInputInternal
-          v-else
-          :ref="el => registerFieldRef(column.field.name, el as ComponentPublicInstance | null)"
-          :field="column.field"
-          :model-value="values[column.field.name]"
-          :readonly="readonly"
-          :has-error="!!fieldErrors[column.field.name]"
-          :error-message="fieldErrors[column.field.name]"
-          @update:model-value="onFieldUpdate(column.field, $event)"
-        />
-      </div>
-    </div>
-
-    <div
-      v-if="!readonly && !hideActions"
-      class="form-renderer-actions"
-    >
-      <slot
-        name="actions"
-        :submit="onSubmit"
-        :reset="resetValues"
-        :is-submitting="isSubmitting"
-      >
-        <button
-          type="submit"
-          class="form-renderer-btn form-renderer-btn-primary"
-          :disabled="isSubmitting"
-        >
-          {{ submitLabel }}
-        </button>
-      </slot>
-    </div>
-  </form>
-</template>
-
 <script setup lang="ts">
 import {
   computed,
@@ -90,6 +13,7 @@ import { validateSubmission } from '../schema/validate'
 import { notify } from '../composables/useFormManagement'
 import FormFieldInputInternal from './FormFieldInputInternal.vue'
 import type {
+  FormDensity,
   FormField,
   FormSchema,
   FormSubmission,
@@ -110,10 +34,11 @@ const props = withDefaults(
     submitLabel?: string
     /** Hide the formName at the top of the rendered output. */
     hideTitle?: boolean
+    /** Density forwarded to all rendered Vuetify form primitives. */
+    density?: FormDensity
     /**
      * Optional callback invoked with the warning summary built from the
-     * SubmissionError list. Defaults to `console.warn`. The form-management
-     * module wires this to the configured `notify()` integration.
+     * SubmissionError list. Defaults to `console.warn` via `notify()`.
      */
     onValidationFailure?: (
       title: string,
@@ -127,6 +52,7 @@ const props = withDefaults(
     hideActions: false,
     submitLabel: 'Submit',
     hideTitle: false,
+    density: 'comfortable',
     onValidationFailure: undefined,
   },
 )
@@ -219,7 +145,6 @@ function clearReactiveRecord(obj: Record<string, unknown>) {
 watch(
   () => [props.schema, props.initialSubmission] as const,
   () => {
-    // Clear current state then reapply.
     clearReactiveRecord(values)
     clearReactiveRecord(fieldErrors)
     applyInitial()
@@ -268,6 +193,13 @@ async function focusFirstError(errors: SubmissionError[]) {
   focusable?.focus()
 }
 
+function colSpanToCols(span: number | undefined): number {
+  const n = Number(span)
+  if (!Number.isFinite(n) || n < 1) return 12
+  if (n > 12) return 12
+  return Math.round(n)
+}
+
 function onSubmit() {
   if (!props.schema || props.readonly) return
   clearReactiveRecord(fieldErrors)
@@ -303,96 +235,128 @@ function resetValues() {
 }
 
 defineExpose({ submit: onSubmit, reset: resetValues, values })
-
-function clampColSpan(span: number | undefined): number {
-  const n = Number(span)
-  if (!Number.isFinite(n) || n < 1) return 12
-  if (n > 12) return 12
-  return Math.round(n)
-}
 </script>
+
+<template>
+  <v-form
+    class="form-renderer"
+    novalidate
+    @submit.prevent="onSubmit"
+  >
+    <h2
+      v-if="!hideTitle && schema?.formName"
+      class="form-renderer__title"
+    >
+      {{ schema.formName }}
+    </h2>
+
+    <div
+      v-if="!visibleRows.length"
+      class="form-renderer__empty"
+    >
+      <slot name="empty">
+        <v-alert
+          type="info"
+          variant="tonal"
+          density="comfortable"
+          text="This form has no fields yet."
+        />
+      </slot>
+    </div>
+
+    <v-row
+      v-for="row in visibleRows"
+      :key="row.id"
+      no-gutters
+      class="form-renderer__row"
+    >
+      <v-col
+        v-for="column in row.columns"
+        :key="column.id"
+        cols="12"
+        :md="colSpanToCols(column.colSpan)"
+        class="form-renderer__col"
+      >
+        <slot
+          v-if="column.field.type === 'date' && hasDateSlot"
+          name="date-field"
+          :field="column.field"
+          :model-value="values[column.field.name]"
+          :on-update="(v: unknown) => onFieldUpdate(column.field, v)"
+          :readonly="readonly"
+          :has-error="!!fieldErrors[column.field.name]"
+        />
+        <FormFieldInputInternal
+          v-else
+          :ref="el => registerFieldRef(column.field.name, el as ComponentPublicInstance | null)"
+          :field="column.field"
+          :model-value="values[column.field.name]"
+          :readonly="readonly"
+          :has-error="!!fieldErrors[column.field.name]"
+          :error-messages="fieldErrors[column.field.name]"
+          :density="density"
+          @update:model-value="onFieldUpdate(column.field, $event)"
+        />
+      </v-col>
+    </v-row>
+
+    <div
+      v-if="!readonly && !hideActions"
+      class="form-renderer__actions"
+    >
+      <slot
+        name="actions"
+        :submit="onSubmit"
+        :reset="resetValues"
+        :is-submitting="isSubmitting"
+      >
+        <v-btn
+          variant="text"
+          @click="resetValues"
+        >
+          Reset
+        </v-btn>
+        <v-btn
+          type="submit"
+          color="primary"
+          variant="elevated"
+          prepend-icon="mdi-send"
+          :loading="isSubmitting"
+        >
+          {{ submitLabel }}
+        </v-btn>
+      </slot>
+    </div>
+  </v-form>
+</template>
 
 <style scoped>
 .form-renderer {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  color: var(--form-text);
 }
 
-.form-renderer-title {
+.form-renderer__title {
   margin: 0 0 4px;
   font-size: 20px;
   font-weight: 600;
 }
 
-.form-renderer-row {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.form-renderer-col {
+.form-renderer__col {
   min-width: 0;
+  padding: 6px;
 }
 
-.form-renderer-empty {
+.form-renderer__empty {
   padding: 24px 0;
-  color: var(--form-text-muted);
-  text-align: center;
 }
 
-.form-renderer-actions {
+.form-renderer__actions {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
   padding-top: 8px;
-  border-top: 1px solid var(--form-divider);
-}
-
-.form-renderer-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 18px;
-  border-radius: var(--form-radius);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-  border: 1px solid var(--form-border);
-  background: transparent;
-  color: var(--form-text);
-  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.form-renderer-btn:hover:not(:disabled) {
-  background: var(--form-card-bg-hover);
-  transform: translateY(-1px);
-  box-shadow: var(--form-shadow);
-}
-
-.form-renderer-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.form-renderer-btn-primary {
-  background: var(--form-success);
-  color: #000;
-  border-color: var(--form-border);
-}
-
-.form-renderer-btn-primary:hover:not(:disabled) {
-  background: var(--form-success-hover);
-  color: #fff;
-}
-
-@media (max-width: 600px) {
-  .form-renderer-row {
-    grid-template-columns: 1fr;
-  }
-  .form-renderer-col {
-    grid-column: 1 / -1 !important;
-  }
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 </style>

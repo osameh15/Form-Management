@@ -1,86 +1,6 @@
-<template>
-  <section class="form-loader">
-    <header class="form-loader-header">
-      <div>
-        <h3>{{ heading }}</h3>
-        <p
-          v-if="description"
-          class="form-loader-description"
-        >
-          {{ description }}
-        </p>
-      </div>
-      <button
-        type="button"
-        class="form-loader-icon-btn"
-        :disabled="isLoading"
-        aria-label="Refresh"
-        @click="reload"
-      >
-        <IconRefresh :size="18" />
-      </button>
-    </header>
-
-    <slot
-      name="filters"
-      :filter="filter"
-      :update="updateFilter"
-    />
-
-    <div class="form-loader-form-row">
-      <label class="form-loader-field">
-        <span class="form-loader-field-label">Form</span>
-        <select
-          v-model="selectedFormId"
-          class="form-loader-select"
-          :disabled="!hasAdapter || isLoading"
-        >
-          <option value="">
-            {{ isLoading ? 'Loading...' : '— choose —' }}
-          </option>
-          <option
-            v-for="form in forms"
-            :key="form.formId"
-            :value="form.formId"
-          >
-            {{ form.formName || '(untitled)' }}
-          </option>
-        </select>
-      </label>
-    </div>
-
-    <div class="form-loader-actions">
-      <button
-        type="button"
-        class="form-loader-btn form-loader-btn-secondary"
-        @click="emit('cancel')"
-      >
-        Cancel
-      </button>
-      <button
-        type="button"
-        class="form-loader-btn form-loader-btn-primary"
-        :disabled="!selectedFormId"
-        @click="onLoad"
-      >
-        <IconFolderOpen :size="16" />
-        Load
-      </button>
-    </div>
-
-    <p
-      v-if="!hasAdapter"
-      class="form-loader-warning"
-    >
-      No <code>FormStorageAdapter</code> is registered.
-    </p>
-  </section>
-</template>
-
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import IconFolderOpen from './icons/IconFolderOpen.vue'
-import IconRefresh from './icons/IconRefresh.vue'
+import FormProgress from './FormProgress.vue'
 import { useFormManagement } from '../composables/useFormManagement'
 import type { FormSchema, ListFormsFilter } from '../types'
 
@@ -108,8 +28,20 @@ const hasAdapter = computed(() => fm.hasAdapter())
 
 const filter = ref<ListFormsFilter>({ ...props.filter })
 const forms = ref<FormSchema[]>([])
-const selectedFormId = ref('')
+const selectedFormId = ref<string | null>(null)
 const isLoading = ref(false)
+
+const formOptions = computed(() =>
+  forms.value.map(f => ({
+    title: f.formName || '(untitled)',
+    subtitle: countFields(f) === 1 ? '1 field' : `${countFields(f)} fields`,
+    value: f.formId,
+  })),
+)
+
+function countFields(form: FormSchema): number {
+  return (form.rows ?? []).reduce((s, r) => s + (r.columns?.length ?? 0), 0)
+}
 
 watch(
   () => props.filter,
@@ -146,7 +78,6 @@ async function reload() {
 async function onLoad() {
   const id = selectedFormId.value
   if (!id) return
-  // Prefer a deep load if the adapter exposes more detail than the list view.
   const found = forms.value.find(f => f.formId === id)
   if (found) {
     emit('load', found)
@@ -164,143 +95,179 @@ onMounted(() => {
 defineExpose({ reload, filter, selectedFormId })
 </script>
 
+<template>
+  <v-card
+    variant="outlined"
+    rounded="lg"
+    class="form-loader"
+  >
+    <div class="form-loader__header">
+      <div>
+        <h3>{{ heading }}</h3>
+        <p
+          v-if="description"
+          class="form-loader__description"
+        >
+          {{ description }}
+        </p>
+      </div>
+      <v-btn
+        icon="mdi-refresh"
+        variant="text"
+        size="small"
+        :disabled="isLoading"
+        :class="{ 'form-loader__spin': isLoading }"
+        aria-label="Refresh"
+        @click="reload"
+      />
+    </div>
+
+    <slot
+      name="filters"
+      :filter="filter"
+      :update="updateFilter"
+    />
+
+    <div
+      v-if="isLoading"
+      class="form-loader__loading"
+    >
+      <FormProgress
+        :size="48"
+        label="Loading forms…"
+      />
+    </div>
+
+    <div
+      v-else-if="!forms.length && hasAdapter"
+      class="form-loader__empty"
+    >
+      <v-icon
+        icon="mdi-folder-open-outline"
+        size="36"
+        color="grey"
+      />
+      <p>No saved forms match this filter.</p>
+    </div>
+
+    <v-select
+      v-else
+      v-model="selectedFormId"
+      :items="formOptions"
+      label="Form"
+      placeholder="— choose —"
+      variant="outlined"
+      density="comfortable"
+      :disabled="!hasAdapter"
+      hide-details="auto"
+      item-title="title"
+      item-value="value"
+      class="form-loader__select"
+    >
+      <template #item="{ props: itemProps, item }">
+        <v-list-item v-bind="itemProps">
+          <template #prepend>
+            <v-icon
+              color="primary"
+              icon="mdi-file-document-outline"
+            />
+          </template>
+          <v-list-item-subtitle>{{ item.raw.subtitle }}</v-list-item-subtitle>
+        </v-list-item>
+      </template>
+    </v-select>
+
+    <div class="form-loader__actions">
+      <v-btn
+        variant="text"
+        @click="emit('cancel')"
+      >
+        Cancel
+      </v-btn>
+      <v-btn
+        color="primary"
+        variant="elevated"
+        prepend-icon="mdi-folder-open"
+        :disabled="!selectedFormId"
+        @click="onLoad"
+      >
+        Load
+      </v-btn>
+    </div>
+
+    <v-alert
+      v-if="!hasAdapter"
+      type="warning"
+      variant="tonal"
+      density="compact"
+      class="form-loader__warning"
+    >
+      No <code>FormStorageAdapter</code> is registered.
+    </v-alert>
+  </v-card>
+</template>
+
 <style scoped>
 .form-loader {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: var(--form-canvas-bg);
-  border: 1px solid var(--form-border-strong);
-  border-radius: var(--form-radius-lg);
   padding: 20px;
-  color: var(--form-text);
   max-width: 640px;
 }
 
-.form-loader-header {
+.form-loader__header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
 
-.form-loader-header h3 {
+.form-loader__header h3 {
   margin: 0 0 2px;
   font-size: 16px;
+  font-weight: 600;
 }
 
-.form-loader-description {
+.form-loader__description {
   margin: 0;
-  color: var(--form-text-muted);
+  opacity: 0.65;
   font-size: 13px;
 }
 
-.form-loader-form-row {
-  display: flex;
-  gap: 12px;
+.form-loader__spin {
+  animation: form-loader-spin 0.9s linear infinite;
 }
 
-.form-loader-field {
-  flex: 1;
+@keyframes form-loader-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.form-loader__loading,
+.form-loader__empty {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 0;
 }
 
-.form-loader-field-label {
-  color: var(--form-label);
-  font-size: 12px;
+.form-loader__empty p {
+  margin: 0;
+  opacity: 0.7;
+  font-size: 13px;
 }
 
-.form-loader-select {
-  padding: 9px 12px;
-  background: var(--form-input-bg);
-  border: 1px solid var(--form-input-border);
-  color: var(--form-text);
-  border-radius: var(--form-radius);
-  font: inherit;
-  outline: none;
-  width: 100%;
-}
-
-.form-loader-select:focus {
-  border-color: var(--form-input-border-focus);
-  background: var(--form-input-bg-focus);
-  box-shadow: 0 0 0 3px var(--form-focus-outline);
-}
-
-.form-loader-select:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.form-loader-actions {
+.form-loader__actions {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
 }
 
-.form-loader-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 16px;
-  border: 1px solid var(--form-border);
-  border-radius: var(--form-radius);
-  background: transparent;
-  color: var(--form-text);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.form-loader-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.form-loader-btn:hover:not(:disabled) {
-  background: var(--form-card-bg-hover);
-}
-
-.form-loader-btn-primary {
-  background: var(--form-success);
-  color: #000;
-}
-
-.form-loader-btn-primary:hover:not(:disabled) {
-  background: var(--form-success-hover);
-  color: #fff;
-}
-
-.form-loader-icon-btn {
-  background: transparent;
-  border: none;
-  color: var(--form-text-muted);
-  padding: 6px;
-  border-radius: var(--form-radius);
-  cursor: pointer;
-  display: inline-flex;
-}
-
-.form-loader-icon-btn:hover:not(:disabled) {
-  color: var(--form-accent);
-  background: var(--form-card-bg-hover);
-}
-
-.form-loader-icon-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.form-loader-warning {
-  margin: 0;
-  color: var(--form-warning);
-  font-size: 12px;
-}
-
-.form-loader-warning code {
-  background: var(--form-card-bg);
+.form-loader__warning :deep(code) {
+  background: rgba(var(--v-theme-on-surface), 0.08);
   padding: 1px 6px;
   border-radius: 4px;
 }

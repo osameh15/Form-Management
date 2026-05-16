@@ -6,7 +6,9 @@ import {
   createResolver,
 } from '@nuxt/kit'
 
-export type FormTheme = 'dark' | 'light'
+export type FormTheme = string
+
+export type FormIconSet = 'mdi' | 'mdi-svg' | 'fa' | 'fa4' | 'md' | 'mdi-light' | string
 
 export type FormNotifyLevel = 'info' | 'success' | 'warning' | 'error'
 
@@ -30,56 +32,66 @@ export interface ModuleOptions {
   /**
    * Component name prefix. Defaults to `Form`, so the public components are
    * `<FormBuilder>`, `<FormPreview>`, `<FormRenderer>`, `<FormList>`,
-   * `<FormLoader>`.
+   * `<FormLoader>`, `<FormDatePicker>`, `<FormProgress>`.
    */
   prefix?: string
   /**
-   * Initial visual theme. Can be changed at runtime via
-   * `useFormManagement().setTheme(...)`. Defaults to `'dark'`.
+   * Name of the Vuetify theme to apply on plugin execution. Pass any theme
+   * key registered with `createVuetify({ theme: { themes: { ... } } })` in
+   * the host app. Defaults to `'formDark'`.
+   *
+   * Note: the module does NOT install Vuetify — your app must do that
+   * exactly once with `app.use(createVuetify(...))`. The module just sets
+   * the active theme name to whatever you pass here.
    */
   theme?: FormTheme
   /**
-   * If true, this module mounts a small client plugin that registers a
-   * `data-form-theme` attribute on `<html>` so the bundled CSS variables
-   * resolve. Defaults to `true`. There is no global container component for
-   * this module — every visible piece of UI is mounted by the consumer
-   * inside their own page (`<FormBuilder>`, `<FormRenderer>`, etc.).
+   * Default Vuetify icon set for components that render icons (e.g.
+   * `<FormBuilder>` field palette chips). Defaults to `'mdi'`, which
+   * matches the `@mdi/font` peer dependency. Override if your app uses
+   * `mdi-svg`, FontAwesome, or a custom Vuetify iconset.
    */
-  autoMount?: boolean
+  iconSet?: FormIconSet
   /**
    * Optional notification callback used internally by the components for
    * validation / save feedback. If omitted, the module attempts to detect
-   * `nuxt-toast-notification` (via `runtimeConfig.public.toast`) and call
-   * its `useToast()` composable; if unavailable, the call is a no-op.
+   * `nuxt-toast-notification` (via `runtimeConfig.public.toast`); if
+   * unavailable, the call is a no-op.
    */
   notify?: FormNotifyFn | null
   /**
    * Optional confirmation callback used internally by the components for
    * destructive actions. If omitted, the module attempts to detect
-   * `nuxt-confirm-dialog` (via `runtimeConfig.public.confirmDialog`) and
-   * call its `useConfirmDialog()` composable; if unavailable, the
-   * confirmation immediately resolves to `true` and the consumer is
-   * responsible for any safeguarding.
+   * `nuxt-confirm-dialog` (via `runtimeConfig.public.confirmDialog`); if
+   * unavailable, the confirmation immediately resolves to `true`.
    */
   confirm?: FormConfirmFn | null
   /**
-   * Inject bundled Persian "Shabnam" font (5 weights, woff2) via @font-face.
-   * Uses unicode-range so the file is only downloaded for documents that
-   * actually contain Arabic / Persian script. Defaults to `true`.
+   * @deprecated Removed in 0.2.0 (Vuetify port). The bundled Shabnam font
+   * is now an opt-in CSS import:
+   * `import 'nuxt-form-management/fonts/shabnam.css'`. This option is a
+   * no-op and will be deleted in 0.3.0.
    */
   loadShabnamFont?: boolean
   /**
-   * Add Inter (Google Fonts) as the modern English UI typeface via a
-   * `<link>` in the document head. Set `false` if you self-host fonts
-   * or want to avoid the network request. Defaults to `true`.
+   * @deprecated Removed in 0.2.0 (Vuetify port). The consumer's Vuetify
+   * setup controls the UI typeface (Roboto by default). This option is a
+   * no-op and will be deleted in 0.3.0.
    */
   loadInterFont?: boolean
+  /**
+   * @deprecated Removed in 0.2.0 (Vuetify port). The Vuetify theme plugin
+   * always mounts on the client to apply the configured theme name. This
+   * option is a no-op and will be deleted in 0.3.0.
+   */
+  autoMount?: boolean
 }
 
 declare module '@nuxt/schema' {
   interface PublicRuntimeConfig {
     formManagement: {
       theme: FormTheme
+      iconSet: FormIconSet
       integrations: {
         /** True if `nuxt-toast-notification` is registered in this app. */
         toast: boolean
@@ -100,12 +112,10 @@ export default defineNuxtModule<ModuleOptions>({
   },
   defaults: {
     prefix: 'Form',
-    theme: 'dark',
-    autoMount: true,
+    theme: 'formDark',
+    iconSet: 'mdi',
     notify: null,
     confirm: null,
-    loadShabnamFont: true,
-    loadInterFont: true,
   },
   setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
@@ -121,12 +131,9 @@ export default defineNuxtModule<ModuleOptions>({
 
     nuxt.options.runtimeConfig.public.formManagement = {
       theme: options.theme!,
+      iconSet: options.iconSet!,
       integrations,
     }
-
-    // Theme variables — must always load so var(--form-*) resolves.
-    nuxt.options.css = nuxt.options.css || []
-    nuxt.options.css.push(resolver.resolve('./runtime/assets/styles/form-theme.css'))
 
     addComponent({
       name: `${options.prefix}Builder`,
@@ -148,6 +155,14 @@ export default defineNuxtModule<ModuleOptions>({
       name: `${options.prefix}Loader`,
       filePath: resolver.resolve('./runtime/components/FormLoader.vue'),
     })
+    addComponent({
+      name: `${options.prefix}DatePicker`,
+      filePath: resolver.resolve('./runtime/components/FormDatePicker.vue'),
+    })
+    addComponent({
+      name: `${options.prefix}Progress`,
+      filePath: resolver.resolve('./runtime/components/FormProgress.vue'),
+    })
 
     addImports([
       {
@@ -160,36 +175,9 @@ export default defineNuxtModule<ModuleOptions>({
       },
     ])
 
-    if (options.loadShabnamFont) {
-      nuxt.options.css.push(resolver.resolve('./runtime/assets/styles/form-fonts.css'))
-    }
-
-    if (options.loadInterFont) {
-      nuxt.options.app = nuxt.options.app || {}
-      nuxt.options.app.head = nuxt.options.app.head || {}
-      nuxt.options.app.head.link = nuxt.options.app.head.link || []
-      nuxt.options.app.head.link.push(
-        {
-          rel: 'preconnect',
-          href: 'https://fonts.googleapis.com',
-        },
-        {
-          rel: 'preconnect',
-          href: 'https://fonts.gstatic.com',
-          crossorigin: '',
-        },
-        {
-          rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap',
-        },
-      )
-    }
-
-    if (options.autoMount) {
-      addPlugin({
-        src: resolver.resolve('./runtime/plugin.client'),
-        mode: 'client',
-      })
-    }
+    addPlugin({
+      src: resolver.resolve('./runtime/plugins/form-management.client'),
+      mode: 'client',
+    })
   },
 })
