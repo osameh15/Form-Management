@@ -1,0 +1,268 @@
+{
+  "$schema": "https://raw.githubusercontent.com/osameh15/osameh.dev/main/portfolio.schema.json",
+  "schemaVersion": "1.0.0",
+  "project": {
+    "slug": "Form-Management",
+    "name": "Nuxt Form Management",
+    "tagline": "Schema-first drag-and-drop form building and rendering for Nuxt.",
+    "summary": "A Nuxt 3/4 module for designing, previewing, rendering, listing and loading JSON-schema-driven forms, with Vuetify 3 UI, Jalali/Gregorian date input, storage adapters and optional integration with the companion toast and confirmation modules.",
+    "type": "Nuxt module / form platform",
+    "lifecycle": "stable",
+    "featured": true,
+    "featuredOrder": 4,
+    "legacy": false
+  },
+  "ownership": {
+    "role": "Author & Maintainer",
+    "collaboration": "solo",
+    "organization": null,
+    "responsibilities": [
+      "Schema design",
+      "Drag-and-drop builder",
+      "Renderer/preview architecture",
+      "Date picker",
+      "Storage abstraction",
+      "Vuetify integration",
+      "Testing",
+      "Documentation"
+    ]
+  },
+  "links": {
+    "repository": "https://github.com/osameh15/Form-Management",
+    "live": null,
+    "demo": null,
+    "documentation": "https://github.com/osameh15/Form-Management/tree/main/docs",
+    "package": "nuxt-form-management"
+  },
+  "repository": {
+    "owner": "osameh15",
+    "defaultBranch": "main",
+    "license": "MIT",
+    "name": "Form-Management"
+  },
+  "stack": {
+    "languages": [
+      "TypeScript",
+      "Vue"
+    ],
+    "frameworks": [
+      "Nuxt 3",
+      "Nuxt 4",
+      "Vue 3.5",
+      "Vuetify 3.9"
+    ],
+    "libraries": [
+      "@mdi/font"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "databases": [],
+    "tooling": [
+      "Vitest",
+      "GitHub Actions",
+      "npm"
+    ],
+    "concepts": [
+      "Schema-first forms",
+      "Drag and drop",
+      "Storage adapter",
+      "Jalali/Gregorian dates",
+      "SSR-compatible UI",
+      "Reusable modules"
+    ]
+  },
+  "caseStudy": {
+    "problem": "Complex applications need configurable forms that can be designed visually, persisted as portable data, rendered consistently and integrated with different storage backends.",
+    "solution": "Extract the form capability into a schema-first Nuxt module with builder, renderer, preview, list/loader helpers and a storage-agnostic adapter boundary.",
+    "highlights": [
+      "Versioned plain-JSON form schema",
+      "Drag-and-drop form builder",
+      "Interactive preview and renderer",
+      "Jalali + Gregorian date picker",
+      "Storage adapter interface",
+      "Optional toast/confirm integration",
+      "120 unit tests reported for the stable release"
+    ],
+    "challenges": [
+      {
+        "title": "Portable persistence",
+        "description": "Forms should not depend on a specific backend or database.",
+        "resolution": "Use a versioned JSON schema and emit/consume plain data through an optional storage adapter."
+      },
+      {
+        "title": "Nuxt SSR + Vuetify integration",
+        "description": "Vuetify injection and styling must work under Nuxt 4 SSR.",
+        "resolution": "Use a universal Vuetify plugin, explicit transpilation and SSR-safe configuration."
+      }
+    ],
+    "results": [
+      "Reusable form subsystem extracted from application-specific code",
+      "Stable v1.0.0 API documented in the repository",
+      "Schema compatibility preserved across the runtime migration"
+    ]
+  },
+  "architecture": {
+    "summary": "A schema is the central contract. FormBuilder edits it, FormPreview and FormRenderer consume it, and optional list/loader helpers communicate with storage through an adapter interface.",
+    "nodes": [
+      {
+        "id": "schema",
+        "label": "Versioned FormSchema",
+        "type": "data"
+      },
+      {
+        "id": "builder",
+        "label": "FormBuilder",
+        "type": "ui"
+      },
+      {
+        "id": "preview",
+        "label": "FormPreview",
+        "type": "ui"
+      },
+      {
+        "id": "renderer",
+        "label": "FormRenderer",
+        "type": "ui"
+      },
+      {
+        "id": "storage",
+        "label": "FormStorageAdapter",
+        "type": "adapter"
+      },
+      {
+        "id": "backend",
+        "label": "App storage / API",
+        "type": "external"
+      }
+    ],
+    "edges": [
+      {
+        "from": "builder",
+        "to": "schema",
+        "label": "creates/edits"
+      },
+      {
+        "from": "schema",
+        "to": "preview",
+        "label": "renders"
+      },
+      {
+        "from": "schema",
+        "to": "renderer",
+        "label": "renders"
+      },
+      {
+        "from": "storage",
+        "to": "backend",
+        "label": "load/save/delete"
+      },
+      {
+        "from": "builder",
+        "to": "storage",
+        "label": "optional persistence"
+      }
+    ]
+  },
+  "media": {
+    "cover": {
+      "strategy": "first-gallery-image",
+      "path": null,
+      "alt": "Nuxt Form Management"
+    },
+    "gallery": {
+      "autoDiscover": true,
+      "include": [
+        "images/**",
+        "Images/**",
+        "docs/**",
+        "screenshots/**",
+        "Screenshots/**",
+        "media/**",
+        "assets/**",
+        "Assets/**"
+      ],
+      "exclude": [
+        "**/node_modules/**",
+        "**/vendor/**",
+        "**/dist/**",
+        "**/build/**",
+        "**/bin/**",
+        "**/obj/**",
+        "**/coverage/**",
+        "**/.cache/**",
+        "**/.git/**"
+      ],
+      "extensions": [
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+        ".gif",
+        ".svg"
+      ],
+      "preferred": [
+        "docs/**",
+        "playground/**"
+      ]
+    },
+    "screenshots": []
+  },
+  "sourceExplorer": {
+    "enabled": true,
+    "maxFileSizeKb": 300,
+    "exclude": [
+      "node_modules/**",
+      "vendor/**",
+      "dist/**",
+      "build/**",
+      "bin/**",
+      "obj/**",
+      "coverage/**",
+      ".cache/**",
+      ".git/**",
+      "*.lock",
+      "*.min.js",
+      "*.map"
+    ],
+    "entryPoints": [
+      "package.json",
+      "src/module.ts",
+      "src/runtime/",
+      "test/",
+      "docs/"
+    ]
+  },
+  "recruiter": {
+    "headline": "A reusable schema-driven form platform extracted from production application needs.",
+    "skillsDemonstrated": [
+      "System design",
+      "Nuxt/Vue",
+      "TypeScript",
+      "Vuetify",
+      "Schema design",
+      "Abstraction boundaries",
+      "Testing",
+      "SSR integration"
+    ],
+    "talkingPoints": [
+      "The schema is storage-agnostic and portable",
+      "Builder, renderer and preview share one versioned contract",
+      "Shows extraction of a reusable platform capability rather than a single screen"
+    ]
+  },
+  "seo": {
+    "title": "Nuxt Form Management — Osameh Irandoust",
+    "description": "A Nuxt 3/4 module for designing, previewing, rendering, listing and loading JSON-schema-driven forms, with Vuetify 3 UI, Jalali/Gregorian date input, storage adapters and optional integration with the companion toast and confirmation modules.",
+    "keywords": [
+      "Nuxt",
+      "Vue",
+      "Vuetify",
+      "form builder",
+      "form renderer",
+      "TypeScript",
+      "Jalali",
+      "schema"
+    ]
+  }
+}
